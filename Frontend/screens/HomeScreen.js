@@ -22,6 +22,7 @@ import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { useContext } from "react";
 import AuthContext from "../context/AuthContext";
 import TopHotels from "../components/TopHotels";
+import FoodPlaces from "../components/FoodPlaces";
 import apiService from "../services/api";
 import useAppReloadRefresh from "../hooks/useAppReloadRefresh";
 
@@ -199,6 +200,7 @@ const HomeScreen = () => {
 
           <LivePlaces />
           <BestDeals refreshKey={refreshCount} />
+          <FoodPlaces refreshKey={refreshCount} />
           <Text
             style={{
               fontSize: 23,

@@ -396,26 +396,35 @@ const HotelProfile = ({ route }) => {
             </View>
           ) : null}
 
-          {/* Booking Button */}
-          <TouchableOpacity
-            style={styles.bookButton}
-            onPress={() => navigation.navigate("Booking", { hotelId })}
-            activeOpacity={0.8}
-          >
-            <LinearGradient
-              colors={["#1995AD", "#148899"]}
-              style={styles.bookGradient}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
+          {/* Booking Button: only when there is a room with a price to book */}
+          {basePrice ? (
+            <TouchableOpacity
+              style={styles.bookButton}
+              onPress={() => navigation.navigate("Booking", { hotelId })}
+              activeOpacity={0.8}
             >
-              <Text style={styles.bookButtonText}>Book Now</Text>
-              <MaterialCommunityIcons
-                name="arrow-right"
-                size={24}
-                color="white"
-              />
-            </LinearGradient>
-          </TouchableOpacity>
+              <LinearGradient
+                colors={["#1995AD", "#148899"]}
+                style={styles.bookGradient}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+              >
+                <Text style={styles.bookButtonText}>Book Now</Text>
+                <MaterialCommunityIcons
+                  name="arrow-right"
+                  size={24}
+                  color="white"
+                />
+              </LinearGradient>
+            </TouchableOpacity>
+          ) : (
+            <View style={styles.notBookable}>
+              <Text style={styles.notBookableTitle}>Not bookable in the app yet</Text>
+              <Text style={styles.ratingLabel}>
+                {email || phone ? "You can contact the hotel directly above." : "We are working on adding this hotel."}
+              </Text>
+            </View>
+          )}
         </View>
       </Animated.ScrollView>
     </View>
@@ -425,6 +434,8 @@ const HotelProfile = ({ route }) => {
 export default HotelProfile;
 
 const styles = StyleSheet.create({
+  notBookable: { marginHorizontal: 20, marginBottom: 40, padding: 18, borderRadius: 12, backgroundColor: "#F0FAFC", gap: 6 },
+  notBookableTitle: { fontSize: 17, fontWeight: "700", color: "#176E80" },
   errorContainer: { flex: 1, alignItems: "center", justifyContent: "center", padding: 32, gap: 16, backgroundColor: "#F8FAFB" },
   errorText: { fontSize: 17, lineHeight: 24, color: "#555", textAlign: "center" },
   retryButton: { paddingHorizontal: 28, paddingVertical: 14, borderRadius: 12, backgroundColor: "#1995AD" },

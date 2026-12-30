@@ -12,7 +12,7 @@ import {
 } from "react-native";
 import React, { useState, useContext, useEffect, useCallback } from "react";
 import Octicons from "@expo/vector-icons/Octicons";
-import { Feather } from "@expo/vector-icons";
+import { Feather, Ionicons } from "@expo/vector-icons";
 import AuthContext from "../context/AuthContext";
 import WelcomeScreen from "./WelcomeScreen";
 import { useNavigation } from "@react-navigation/native";
@@ -190,10 +190,13 @@ const SearchScreen = () => {
                   }}
                 >
                   <View style={styles.hotelItem}>
-                    <Image
-                      source={item.media?.[0]?.url ? { uri: item.media[0].url } : undefined}
-                      style={styles.hotelImage}
-                    />
+                    {item.media?.[0]?.url ? (
+                      <Image source={{ uri: item.media[0].url }} style={styles.hotelImage} />
+                    ) : (
+                      <View style={[styles.hotelImage, styles.noPhoto]}>
+                        <Ionicons name="bed-outline" size={32} color="#8FB3BB" />
+                      </View>
+                    )}
                     <View style={styles.hotelInfo}>
                       <Text style={styles.hotelName}>{item.name}</Text>
                       <Text style={styles.hotelAddress}>
@@ -204,6 +207,7 @@ const SearchScreen = () => {
                           {[item.city, item.province].filter(Boolean).join(", ")}
                         </Text>
                       )}
+                      {!item.fromPrice && <Text style={styles.hotelRegion}>Not bookable yet</Text>}
                     </View>
                   </View>
                 </TouchableOpacity>
@@ -270,6 +274,7 @@ const styles = StyleSheet.create({
     height: 100,
     borderRadius: 8,
   },
+  noPhoto: { alignItems: "center", justifyContent: "center", backgroundColor: "#EAF4F6" },
   hotelInfo: {
     justifyContent: "center",
     marginLeft: 15,

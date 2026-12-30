@@ -38,7 +38,7 @@ const interestKeywords: Record<string, string[]> = {
   nature: ['nature', 'park', 'forest', 'lake', 'volcano', 'trail', 'waterfall', 'canopy', 'scenic'],
   adventure: ['adventure', 'hike', 'trek', 'kayak', 'cycling', 'canopy', 'trail', 'activity'],
   history: ['history', 'historical', 'museum', 'heritage', 'memorial', 'genocide'],
-  food: ['food', 'coffee', 'restaurant', 'market', 'culinary', 'agritourism'],
+  food: ['food', 'coffee', 'cafe', 'restaurant', 'market', 'culinary', 'agritourism'],
   relaxation: ['relaxation', 'lake', 'beach', 'spa', 'resort', 'retreat', 'lodge'],
   art: ['art', 'gallery', 'craft', 'dance', 'culture'],
   coffee: ['coffee', 'coffee-tour', 'agritourism', 'food'],
@@ -215,7 +215,8 @@ const getEntryPriceUSD = (entry: TourismEntry) => {
 
 // Nobody gives hotel nights, transport or permits away: no price there means we don't know it.
 const isPriceUnknown = (entry: TourismEntry) =>
-  getEntryPriceUSD(entry) === 0 && ['accommodation', 'transport', 'permit'].includes(entry.category);
+  getEntryPriceUSD(entry) === 0 &&
+  (['accommodation', 'transport', 'permit'].includes(entry.category) || !!entry.tags?.includes('food-and-drink'));
 
 const formatEntryPrice = (entry: TourismEntry, currency: ItineraryCurrency) => {
   const entryPriceUSD = getEntryPriceUSD(entry);
@@ -727,6 +728,7 @@ Rules:
 - Only recommend places listed in the verified data above.
 - Start every day with a heading written exactly like "## Day 2: Musanze". Under it, name that night's accommodation exactly as it is spelled in the data.
 - Prefer accommodation marked BOOKABLE IN APP when it fits the budget and the route.
+- Give each day somewhere to eat or drink coffee when the data has a place near that day's stops.
 - Never invent a price. If a price is not published, say it needs confirming and leave it out of the totals.
 - Room prices are per room per night. Assume two people share a room.
 - Make the itinerary visibly personalized to the selected interests and budget profile. Different interest/budget combinations should produce meaningfully different destinations, activities, accommodation level, transport style, and pacing.

@@ -1,0 +1,1540 @@
+{
+ "collected": "2026-12-31",
+ "hotels": [
+  {
+   "name": "Radisson Blu Hotel & Convention Centre, Kigali",
+   "city": "Kigali",
+   "district": "Gasabo",
+   "province": "Kigali City",
+   "stars": 5,
+   "gradedYear": null,
+   "type": "Hotel",
+   "active": true,
+   "source": "UN list of hotels in Kigali, July 2026",
+   "website": "https://www.radissonhotels.com/en-us/destination/rwanda/kigali",
+   "aliases": [
+    "Radisson Blu Hotel Kigali",
+    "Radisson Blu"
+   ]
+  },
+  {
+   "name": "The Pinnacle Boutique Hotel",
+   "city": "Kigali",
+   "district": "Kicukiro",
+   "province": "Kigali City",
+   "stars": 5,
+   "gradedYear": 2026,
+   "type": "Boutique Hotel",
+   "active": true,
+   "source": "RDB star grading, November 2026",
+   "address": "Rebero",
+   "rooms": 9,
+   "website": "https://www.thepinnaclekigali.com/",
+   "aliases": [
+    "The Pinnacle Kigali"
+   ]
+  },
+  {
+   "name": "Mövenpick Hotel Kigali",
+   "city": "Kigali",
+   "district": "Gasabo",
+   "province": "Kigali City",
+   "stars": 5,
+   "gradedYear": 2026,
+   "type": "Hotel",
+   "active": true,
+   "source": "RDB star grading, November 2026",
+   "aliases": [
+    "Mövenpick Kigali"
+   ]
+  },
+  {
+   "name": "Kigali Delights Hotels and Apartments",
+   "city": "Kigali",
+   "district": null,
+   "province": "Kigali City",
+   "stars": 4,
+   "gradedYear": 2026,
+   "type": "Hotel",
+   "active": true,
+   "source": "RDB star grading, November 2026"
+  },
+  {
+   "name": "Kigali Paramount Hotel",
+   "city": "Kigali",
+   "district": null,
+   "province": "Kigali City",
+   "stars": 4,
+   "gradedYear": 2026,
+   "type": "Hotel",
+   "active": true,
+   "source": "RDB star grading, November 2026"
+  },
+  {
+   "name": "Zaria Court Kigali",
+   "city": "Kigali",
+   "district": "Gasabo",
+   "province": "Kigali City",
+   "stars": 0,
+   "gradedYear": null,
+   "type": "Hotel",
+   "active": true,
+   "source": "Hilton opening report, January 2026",
+   "address": "Kigali Sports City, next to BK Arena"
+  },
+  {
+   "name": "Akira",
+   "city": "Kigali",
+   "district": "Gasabo",
+   "province": "Kigali City",
+   "stars": 0,
+   "gradedYear": null,
+   "type": "Hotel",
+   "active": true,
+   "source": "The Scribs and Nibs Kigali hotel guide, 2026",
+   "address": "Kimihurura",
+   "aliases": [
+    "Akira Hotel"
+   ]
+  },
+  {
+   "name": "High Ground Villa and Apartments",
+   "city": "Kigali",
+   "district": "Kicukiro",
+   "province": "Kigali City",
+   "stars": 4,
+   "gradedYear": 2018,
+   "type": "Apartment",
+   "active": true,
+   "source": "UN list of hotels in Kigali, July 2026",
+   "email": "highgroundvilla@gmail.com",
+   "aliases": [
+    "Highground Villa"
+   ]
+  },
+  {
+   "name": "Hotel Villa Portofino",
+   "city": "Kigali",
+   "district": "Gasabo",
+   "province": "Kigali City",
+   "stars": 3,
+   "gradedYear": 2018,
+   "type": "Hotel",
+   "active": true,
+   "source": "UN list of hotels in Kigali, July 2026",
+   "email": "reservations@hotelvillaportofinokigali.com"
+  },
+  {
+   "name": "Gorillas Hotel",
+   "city": "Kigali",
+   "district": null,
+   "province": "Kigali City",
+   "stars": 4,
+   "gradedYear": null,
+   "type": "Hotel",
+   "active": true,
+   "source": "UN list of hotels in Kigali, July 2026",
+   "email": "reservation@gorillashotels.com",
+   "aliases": [
+    "Gorillas Hotel Kigali",
+    "Gorillas Golf Hotel",
+    "Gorilla Hotel"
+   ]
+  },
+  {
+   "name": "Kim Hotel",
+   "city": "Kigali",
+   "district": null,
+   "province": "Kigali City",
+   "stars": 3,
+   "gradedYear": null,
+   "type": "Hotel",
+   "active": true,
+   "source": "UN list of hotels in Kigali, July 2026",
+   "email": "reservations@kimhotel.co.rw"
+  },
+  {
+   "name": "Classic Hotel",
+   "city": "Kigali",
+   "district": null,
+   "province": "Kigali City",
+   "stars": 3,
+   "gradedYear": null,
+   "type": "Hotel",
+   "active": true,
+   "source": "UN list of hotels in Kigali, July 2026",
+   "email": "info@classichotelkigali.com"
+  },
+  {
+   "name": "Galaxy Hotel",
+   "city": "Kigali",
+   "district": null,
+   "province": "Kigali City",
+   "stars": 3,
+   "gradedYear": null,
+   "type": "Hotel",
+   "active": true,
+   "source": "UN list of hotels in Kigali, July 2026",
+   "email": "reservation@galaxyhotel.rw"
+  },
+  {
+   "name": "Five to Five Hotel",
+   "city": "Kigali",
+   "district": "Gasabo",
+   "province": "Kigali City",
+   "stars": 3,
+   "gradedYear": null,
+   "type": "Hotel",
+   "active": true,
+   "source": "UN list of hotels in Kigali, July 2026",
+   "address": "Remera, near Petit Stade",
+   "rooms": 22,
+   "email": "info@fivetofivehotel.com",
+   "website": "http://www.fivetofivehotel.com"
+  },
+  {
+   "name": "Hilltop Hotel & Country Club",
+   "city": "Kigali",
+   "district": null,
+   "province": "Kigali City",
+   "stars": 3,
+   "gradedYear": null,
+   "type": "Hotel",
+   "active": true,
+   "source": "UN list of hotels in Kigali, July 2026",
+   "email": "hilltopcountryclub@yahoo.com",
+   "aliases": [
+    "Hotel Hilltop and Country Club"
+   ]
+  },
+  {
+   "name": "Highland Suites Hotel",
+   "city": "Kigali",
+   "district": null,
+   "province": "Kigali City",
+   "stars": 3,
+   "gradedYear": null,
+   "type": "Hotel",
+   "active": true,
+   "source": "UN list of hotels in Kigali, July 2026",
+   "email": "sales@highlandsuiteshotels.com",
+   "aliases": [
+    "Highland Hotel and Suites"
+   ]
+  },
+  {
+   "name": "Parkview Courts",
+   "city": "Kigali",
+   "district": null,
+   "province": "Kigali City",
+   "stars": 3,
+   "gradedYear": null,
+   "type": "Apartment",
+   "active": true,
+   "source": "UN list of hotels in Kigali, July 2026",
+   "email": "info@parkviewcourtsrwanda.com",
+   "aliases": [
+    "Park View Courts"
+   ]
+  },
+  {
+   "name": "Select Boutique Hotel",
+   "city": "Kigali",
+   "district": null,
+   "province": "Kigali City",
+   "stars": 3,
+   "gradedYear": null,
+   "type": "Boutique Hotel",
+   "active": true,
+   "source": "UN list of hotels in Kigali, July 2026",
+   "email": "info@select.rw"
+  },
+  {
+   "name": "Urban by CityBlue",
+   "city": "Kigali",
+   "district": null,
+   "province": "Kigali City",
+   "stars": 3,
+   "gradedYear": null,
+   "type": "Boutique Hotel",
+   "active": true,
+   "source": "UN list of hotels in Kigali, July 2026",
+   "email": "urban.kigali@citybluehotels.com",
+   "aliases": [
+    "Urban Boutique Hotel"
+   ]
+  },
+  {
+   "name": "Olympic Hotel",
+   "city": "Kigali",
+   "district": "Gasabo",
+   "province": "Kigali City",
+   "stars": 3,
+   "gradedYear": 2018,
+   "type": "Hotel",
+   "active": true,
+   "source": "UN list of hotels in Kigali, July 2026",
+   "email": "olympichotelkigalirwanda@gmail.com"
+  },
+  {
+   "name": "Centre Saint Vincent Pallotti",
+   "city": "Kigali",
+   "district": null,
+   "province": "Kigali City",
+   "stars": 2,
+   "gradedYear": null,
+   "type": "Guest House",
+   "active": true,
+   "source": "UN list of hotels in Kigali, July 2026",
+   "email": "stvincentpallottihotel@gmail.com"
+  },
+  {
+   "name": "Gloria Hotel",
+   "city": "Kigali",
+   "district": "Nyarugenge",
+   "province": "Kigali City",
+   "stars": 0,
+   "gradedYear": null,
+   "type": "Hotel",
+   "active": true,
+   "source": "RDB tourism regulation profile",
+   "rooms": 27
+  },
+  {
+   "name": "Dmall Hotel",
+   "city": "Kigali",
+   "district": "Gasabo",
+   "province": "Kigali City",
+   "stars": 3,
+   "gradedYear": 2018,
+   "type": "Hotel",
+   "active": true,
+   "source": "RDB star grading, 2018",
+   "address": "KG 9 Avenue, Nyarutarama"
+  },
+  {
+   "name": "St Augustine Apartment & Hotel",
+   "city": "Kigali",
+   "district": "Kicukiro",
+   "province": "Kigali City",
+   "stars": 2,
+   "gradedYear": 2018,
+   "type": "Apartment",
+   "active": true,
+   "source": "RDB star grading, 2018",
+   "address": "KK 567 Street"
+  },
+  {
+   "name": "Highlands Apartments Gacuriro",
+   "city": "Kigali",
+   "district": "Gasabo",
+   "province": "Kigali City",
+   "stars": 3,
+   "gradedYear": 2019,
+   "type": "Apartment",
+   "active": true,
+   "source": "RDB star grading, 2019",
+   "address": "12 KG 383 St",
+   "aliases": [
+    "Highlands Apartment Gacuriro"
+   ]
+  },
+  {
+   "name": "The Manor Hotel",
+   "city": "Kigali",
+   "district": "Gasabo",
+   "province": "Kigali City",
+   "stars": 0,
+   "gradedYear": null,
+   "type": "Hotel",
+   "active": true,
+   "source": "Tripadvisor hotel list, 2025",
+   "address": "KG 552 Street"
+  },
+  {
+   "name": "Bisate Lodge",
+   "city": "Kinigi",
+   "district": "Musanze",
+   "province": "Northern Province",
+   "stars": 5,
+   "gradedYear": 2019,
+   "type": "Lodge",
+   "active": true,
+   "source": "Visit Rwanda",
+   "website": "https://wilderness-safaris.com/our-camps/camps/bisate-lodge",
+   "aliases": [
+    "Wilderness Bisate"
+   ]
+  },
+  {
+   "name": "Singita Kwitonda Lodge",
+   "city": "Kinigi",
+   "district": "Musanze",
+   "province": "Northern Province",
+   "stars": 0,
+   "gradedYear": null,
+   "type": "Lodge",
+   "active": true,
+   "source": "Visit Rwanda",
+   "website": "https://singita.com/lodge/singita-kwitonda-lodge/"
+  },
+  {
+   "name": "Five Volcanoes Boutique Hotel",
+   "city": "Kinigi",
+   "district": "Musanze",
+   "province": "Northern Province",
+   "stars": 0,
+   "gradedYear": null,
+   "type": "Boutique Hotel",
+   "active": true,
+   "source": "Visit Rwanda",
+   "website": "http://www.fivevolcanoesrwanda.com/"
+  },
+  {
+   "name": "Amakoro Songa Lodge",
+   "city": "Kinigi",
+   "district": "Musanze",
+   "province": "Northern Province",
+   "stars": 0,
+   "gradedYear": null,
+   "type": "Lodge",
+   "active": true,
+   "source": "Visit Rwanda",
+   "website": "http://songaafrica.com/amakoro-songa-lodge/"
+  },
+  {
+   "name": "Tiloreza Volcanoes Ecolodge",
+   "city": "Kinigi",
+   "district": "Musanze",
+   "province": "Northern Province",
+   "stars": 0,
+   "gradedYear": null,
+   "type": "Lodge",
+   "active": true,
+   "source": "Visit Rwanda",
+   "website": "https://www.tiloreza.com"
+  },
+  {
+   "name": "One&Only Gorilla's Nest",
+   "city": "Kinigi",
+   "district": "Musanze",
+   "province": "Northern Province",
+   "stars": 0,
+   "gradedYear": null,
+   "type": "Lodge",
+   "active": true,
+   "source": "AFAR lodge guide"
+  },
+  {
+   "name": "Classic Lodge",
+   "city": "Musanze",
+   "district": "Musanze",
+   "province": "Northern Province",
+   "stars": 4,
+   "gradedYear": 2018,
+   "type": "Lodge",
+   "active": true,
+   "source": "RDB star grading, 2018"
+  },
+  {
+   "name": "Gorillas Lake Kivu Hotel",
+   "city": "Gisenyi",
+   "district": "Rubavu",
+   "province": "Western Province",
+   "stars": 0,
+   "gradedYear": null,
+   "type": "Hotel",
+   "active": true,
+   "source": "Petit Futé guide, 2025",
+   "address": "Avenue de la Coopération"
+  },
+  {
+   "name": "Kivu Peace View Hotel",
+   "city": "Gisenyi",
+   "district": "Rubavu",
+   "province": "Western Province",
+   "stars": 3,
+   "gradedYear": 2018,
+   "type": "Hotel",
+   "active": true,
+   "source": "RDB star grading, 2018"
+  },
+  {
+   "name": "Hill View Hotel Lake Kivu",
+   "city": "Gisenyi",
+   "district": "Rubavu",
+   "province": "Western Province",
+   "stars": 3,
+   "gradedYear": 2018,
+   "type": "Hotel",
+   "active": true,
+   "source": "RDB star grading, 2018",
+   "aliases": [
+    "Hill View Lake Kivu"
+   ]
+  },
+  {
+   "name": "Paradise Kivu",
+   "city": "Gisenyi",
+   "district": "Rubavu",
+   "province": "Western Province",
+   "stars": 3,
+   "gradedYear": 2018,
+   "type": "Hotel",
+   "active": true,
+   "source": "Petit Futé guide, 2025",
+   "address": "Kigufi",
+   "aliases": [
+    "Kivu Paradise Hotel",
+    "Paradis Malahide"
+   ]
+  },
+  {
+   "name": "The Palm Beach Hotel",
+   "city": "Gisenyi",
+   "district": "Rubavu",
+   "province": "Western Province",
+   "stars": 2,
+   "gradedYear": 2018,
+   "type": "Hotel",
+   "active": true,
+   "source": "RDB star grading, 2018",
+   "aliases": [
+    "The Palm Beach Resort"
+   ]
+  },
+  {
+   "name": "Mostej Hotel",
+   "city": "Gisenyi",
+   "district": "Rubavu",
+   "province": "Western Province",
+   "stars": 0,
+   "gradedYear": null,
+   "type": "Hotel",
+   "active": true,
+   "source": "Petit Futé guide, 2025"
+  },
+  {
+   "name": "Hôtel Belvedere",
+   "city": "Gisenyi",
+   "district": "Rubavu",
+   "province": "Western Province",
+   "stars": 0,
+   "gradedYear": null,
+   "type": "Hotel",
+   "active": true,
+   "source": "Petit Futé guide, 2025"
+  },
+  {
+   "name": "Western Mountain Hotel",
+   "city": "Gisenyi",
+   "district": "Rubavu",
+   "province": "Western Province",
+   "stars": 0,
+   "gradedYear": null,
+   "type": "Hotel",
+   "active": true,
+   "source": "Tripadvisor hotel list, 2026"
+  },
+  {
+   "name": "Cormoran Lodge",
+   "city": "Kibuye",
+   "district": "Karongi",
+   "province": "Western Province",
+   "stars": 0,
+   "gradedYear": null,
+   "type": "Lodge",
+   "active": true,
+   "source": "Visit Rwanda",
+   "rooms": 7,
+   "website": "http://cormoranlodge.com"
+  },
+  {
+   "name": "Kivu Lodge",
+   "city": "Kibuye",
+   "district": "Karongi",
+   "province": "Western Province",
+   "stars": 0,
+   "gradedYear": null,
+   "type": "Lodge",
+   "active": true,
+   "source": "Petit Futé guide, 2025"
+  },
+  {
+   "name": "Cleo Lake Kivu Hotel",
+   "city": "Kibuye",
+   "district": "Karongi",
+   "province": "Western Province",
+   "stars": 0,
+   "gradedYear": null,
+   "type": "Hotel",
+   "active": true,
+   "source": "Visit Rwanda",
+   "aliases": [
+    "Cleo Hotel"
+   ]
+  },
+  {
+   "name": "LUX* Lake Kivu",
+   "city": "Kibuye",
+   "district": "Karongi",
+   "province": "Western Province",
+   "stars": 0,
+   "gradedYear": null,
+   "type": "Resort",
+   "active": true,
+   "source": "Visit Rwanda",
+   "website": "https://www.luxresorts.com/en/rwanda/hotel/luxlakekivu"
+  },
+  {
+   "name": "Delta Resort Hotel",
+   "city": "Kibuye",
+   "district": "Karongi",
+   "province": "Western Province",
+   "stars": 3,
+   "gradedYear": 2018,
+   "type": "Hotel",
+   "active": true,
+   "source": "RDB star grading, 2018"
+  },
+  {
+   "name": "Golf Eden Rock Hotel",
+   "city": "Kibuye",
+   "district": "Karongi",
+   "province": "Western Province",
+   "stars": 2,
+   "gradedYear": 2018,
+   "type": "Hotel",
+   "active": true,
+   "source": "RDB star grading, 2018",
+   "aliases": [
+    "Golf Eden Rock"
+   ]
+  },
+  {
+   "name": "Umurobyi Lodge",
+   "city": "Kibuye",
+   "district": "Karongi",
+   "province": "Western Province",
+   "stars": 0,
+   "gradedYear": null,
+   "type": "Lodge",
+   "active": true,
+   "source": "Petit Futé guide, 2025",
+   "address": "Bwishyura"
+  },
+  {
+   "name": "Rwiza Village",
+   "city": "Kibuye",
+   "district": "Karongi",
+   "province": "Western Province",
+   "stars": 0,
+   "gradedYear": null,
+   "type": "Resort",
+   "active": true,
+   "source": "Petit Futé guide, 2025",
+   "aliases": [
+    "Rwiza Village Resort"
+   ]
+  },
+  {
+   "name": "Galaxy Kivu Hotel",
+   "city": "Kibuye",
+   "district": "Karongi",
+   "province": "Western Province",
+   "stars": 0,
+   "gradedYear": null,
+   "type": "Hotel",
+   "active": true,
+   "source": "Petit Futé guide, 2025"
+  },
+  {
+   "name": "Inn on the Lake",
+   "city": "Kibuye",
+   "district": "Karongi",
+   "province": "Western Province",
+   "stars": 0,
+   "gradedYear": null,
+   "type": "Hotel",
+   "active": true,
+   "source": "Petit Futé guide, 2025"
+  },
+  {
+   "name": "Macheo Ecolodge & Camping",
+   "city": "Kibuye",
+   "district": "Karongi",
+   "province": "Western Province",
+   "stars": 0,
+   "gradedYear": null,
+   "type": "Lodge",
+   "active": true,
+   "source": "Petit Futé guide, 2025"
+  },
+  {
+   "name": "Rushel Kivu Resort",
+   "city": "Kinunu",
+   "district": "Rutsiro",
+   "province": "Western Province",
+   "stars": 0,
+   "gradedYear": null,
+   "type": "Resort",
+   "active": true,
+   "source": "Petit Futé guide, 2025",
+   "aliases": [
+    "Rushel Kivu Lodge"
+   ]
+  },
+  {
+   "name": "Emeraude Kivu Resort",
+   "city": "Kamembe",
+   "district": "Rusizi",
+   "province": "Western Province",
+   "stars": 3,
+   "gradedYear": 2019,
+   "type": "Resort",
+   "active": true,
+   "source": "RDB star grading, 2019",
+   "rooms": 62
+  },
+  {
+   "name": "Mantis Kivu Marina Bay",
+   "city": "Kamembe",
+   "district": "Rusizi",
+   "province": "Western Province",
+   "stars": 0,
+   "gradedYear": null,
+   "type": "Hotel",
+   "active": true,
+   "source": "Visit Rwanda",
+   "rooms": 79,
+   "website": "https://www.mantiscollection.com/hotel/mantis-kivu-marina-bay-hotel/",
+   "aliases": [
+    "Mantis Kivu Marina Bay Hotel",
+    "Kivu Marina Bay Hotel"
+   ]
+  },
+  {
+   "name": "La Classe Hotel",
+   "city": "Gihundwe",
+   "district": "Rusizi",
+   "province": "Western Province",
+   "stars": 0,
+   "gradedYear": null,
+   "type": "Hotel",
+   "active": true,
+   "source": "Hotels.com listing"
+  },
+  {
+   "name": "One&Only Nyungwe House",
+   "city": "Gisakura",
+   "district": "Nyamasheke",
+   "province": "Western Province",
+   "stars": 5,
+   "gradedYear": 2018,
+   "type": "Lodge",
+   "active": true,
+   "source": "Visit Rwanda",
+   "website": "https://www.oneandonlyresorts.com/one-and-only-nyungwe-house-rwanda",
+   "aliases": [
+    "Nyungwe House"
+   ]
+  },
+  {
+   "name": "Nyungwe Top View Hill Hotel",
+   "city": "Gisakura",
+   "district": "Nyamasheke",
+   "province": "Western Province",
+   "stars": 0,
+   "gradedYear": null,
+   "type": "Hotel",
+   "active": true,
+   "source": "Visit Rwanda",
+   "website": "http://nyungwehotel.com/",
+   "aliases": [
+    "Nyungwe Top View Hotel"
+   ]
+  },
+  {
+   "name": "Maravilla Kivu Eco Resort",
+   "city": "Nyamasheke",
+   "district": "Nyamasheke",
+   "province": "Western Province",
+   "stars": 0,
+   "gradedYear": null,
+   "type": "Resort",
+   "active": true,
+   "source": "Petit Futé guide, 2025"
+  },
+  {
+   "name": "Light House Hotel",
+   "city": "Huye",
+   "district": "Huye",
+   "province": "Southern Province",
+   "stars": 3,
+   "gradedYear": 2019,
+   "type": "Hotel",
+   "active": true,
+   "source": "RDB star grading, 2019"
+  },
+  {
+   "name": "Casa Hotel",
+   "city": "Huye",
+   "district": "Huye",
+   "province": "Southern Province",
+   "stars": 0,
+   "gradedYear": null,
+   "type": "Hotel",
+   "active": true,
+   "source": "Petit Futé guide, 2025"
+  },
+  {
+   "name": "Motel du Mont Huye",
+   "city": "Huye",
+   "district": "Huye",
+   "province": "Southern Province",
+   "stars": 0,
+   "gradedYear": null,
+   "type": "Motel",
+   "active": true,
+   "source": "Hotels.com listing",
+   "aliases": [
+    "Motel Mont Huye"
+   ]
+  },
+  {
+   "name": "Quiet Haven Hotel",
+   "city": "Nyanza",
+   "district": "Nyanza",
+   "province": "Southern Province",
+   "stars": 3,
+   "gradedYear": 2019,
+   "type": "Hotel",
+   "active": true,
+   "source": "RDB star grading, 2019"
+  },
+  {
+   "name": "Mantis Epic Hotel & Suites",
+   "city": "Nyagatare",
+   "district": "Nyagatare",
+   "province": "Eastern Province",
+   "stars": 4,
+   "gradedYear": 2018,
+   "type": "Hotel",
+   "active": true,
+   "source": "Visit Rwanda",
+   "website": "https://www.mantiscollection.com/hotel/family-adventure-holiday-rwanda/",
+   "aliases": [
+    "Epic Hotel & Suites",
+    "Epic Hotel and Suites"
+   ]
+  },
+  {
+   "name": "Ruzizi Tented Lodge",
+   "city": "Akagera National Park",
+   "district": "Kayonza",
+   "province": "Eastern Province",
+   "stars": 0,
+   "gradedYear": null,
+   "type": "Lodge",
+   "active": true,
+   "source": "Visit Rwanda",
+   "rooms": 9,
+   "website": "https://www.africanparks.org/the-parks/akagera/visit-the-park/ruzizi-tented-lodge"
+  },
+  {
+   "name": "Magashi Camp",
+   "city": "Akagera National Park",
+   "district": "Kayonza",
+   "province": "Eastern Province",
+   "stars": 0,
+   "gradedYear": null,
+   "type": "Lodge",
+   "active": true,
+   "source": "Visit Rwanda",
+   "rooms": 6,
+   "website": "https://wilderness-safaris.com/our-camps/camps/magashi",
+   "aliases": [
+    "Wilderness Magashi"
+   ]
+  },
+  {
+   "name": "SALT of Akagera",
+   "city": "Akagera National Park",
+   "district": "Kayonza",
+   "province": "Eastern Province",
+   "stars": 0,
+   "gradedYear": null,
+   "type": "Lodge",
+   "active": true,
+   "source": "Visit Rwanda",
+   "rooms": 60,
+   "website": "https://www.saltresorts.com/rwanda/hotel/saltofakagera"
+  },
+  {
+   "name": "Karenge Bush Camp",
+   "city": "Akagera National Park",
+   "district": "Kayonza",
+   "province": "Eastern Province",
+   "stars": 0,
+   "gradedYear": null,
+   "type": "Lodge",
+   "active": true,
+   "source": "National Geographic Akagera guide, 2026"
+  },
+  {
+   "name": "Akagera Rhino Lodge",
+   "city": "Akagera National Park",
+   "district": "Kayonza",
+   "province": "Eastern Province",
+   "stars": 0,
+   "gradedYear": null,
+   "type": "Lodge",
+   "active": true,
+   "source": "Hotels.com listing"
+  },
+  {
+   "name": "Dove Hotel",
+   "city": "Kigali",
+   "district": "Gasabo",
+   "province": "Kigali City",
+   "stars": 3,
+   "gradedYear": 2018,
+   "type": "Hotel",
+   "active": false,
+   "source": "RDB star grading, 2018"
+  },
+  {
+   "name": "Scheba Hotel",
+   "city": "Kigali",
+   "district": "Nyarugenge",
+   "province": "Kigali City",
+   "stars": 3,
+   "gradedYear": 2018,
+   "type": "Hotel",
+   "active": false,
+   "source": "RDB star grading, 2018"
+  },
+  {
+   "name": "Garr Apartments",
+   "city": "Kigali",
+   "district": "Gasabo",
+   "province": "Kigali City",
+   "stars": 3,
+   "gradedYear": 2018,
+   "type": "Hotel",
+   "active": false,
+   "source": "RDB star grading, 2018"
+  },
+  {
+   "name": "Rohi Apartment",
+   "city": "Kigali",
+   "district": "Gasabo",
+   "province": "Kigali City",
+   "stars": 3,
+   "gradedYear": 2018,
+   "type": "Hotel",
+   "active": false,
+   "source": "RDB star grading, 2018"
+  },
+  {
+   "name": "Kami Executive Apartment",
+   "city": "Kigali",
+   "district": "Gasabo",
+   "province": "Kigali City",
+   "stars": 3,
+   "gradedYear": 2018,
+   "type": "Hotel",
+   "active": false,
+   "source": "RDB star grading, 2018"
+  },
+  {
+   "name": "Champion Hotel",
+   "city": "Kigali",
+   "district": "Gasabo",
+   "province": "Kigali City",
+   "stars": 2,
+   "gradedYear": 2018,
+   "type": "Hotel",
+   "active": false,
+   "source": "RDB star grading, 2018"
+  },
+  {
+   "name": "Orient Park Hotel",
+   "city": "Kigali",
+   "district": "Gasabo",
+   "province": "Kigali City",
+   "stars": 2,
+   "gradedYear": 2018,
+   "type": "Hotel",
+   "active": false,
+   "source": "RDB star grading, 2018"
+  },
+  {
+   "name": "Iris Guesthouse",
+   "city": "Kigali",
+   "district": "Nyarugenge",
+   "province": "Kigali City",
+   "stars": 2,
+   "gradedYear": 2018,
+   "type": "Hotel",
+   "active": false,
+   "source": "RDB star grading, 2018"
+  },
+  {
+   "name": "Hotel Greenwich",
+   "city": "Kigali",
+   "district": "Gasabo",
+   "province": "Kigali City",
+   "stars": 2,
+   "gradedYear": 2018,
+   "type": "Hotel",
+   "active": false,
+   "source": "RDB star grading, 2018"
+  },
+  {
+   "name": "La Posh Hotel",
+   "city": "Kigali",
+   "district": "Nyarugenge",
+   "province": "Kigali City",
+   "stars": 2,
+   "gradedYear": 2018,
+   "type": "Hotel",
+   "active": false,
+   "source": "RDB star grading, 2018"
+  },
+  {
+   "name": "Le Printemps Hotel",
+   "city": "Kigali",
+   "district": "Gasabo",
+   "province": "Kigali City",
+   "stars": 2,
+   "gradedYear": 2018,
+   "type": "Hotel",
+   "active": false,
+   "source": "RDB star grading, 2018"
+  },
+  {
+   "name": "Kigali View Hotel & Apartment",
+   "city": "Kigali",
+   "district": "Nyarugenge",
+   "province": "Kigali City",
+   "stars": 2,
+   "gradedYear": 2018,
+   "type": "Hotel",
+   "active": false,
+   "source": "RDB star grading, 2018"
+  },
+  {
+   "name": "Step Town Hotel",
+   "city": "Kigali",
+   "district": "Nyarugenge",
+   "province": "Kigali City",
+   "stars": 2,
+   "gradedYear": 2018,
+   "type": "Hotel",
+   "active": false,
+   "source": "RDB star grading, 2018"
+  },
+  {
+   "name": "Civitas Hotel",
+   "city": "Kigali",
+   "district": "Gasabo",
+   "province": "Kigali City",
+   "stars": 2,
+   "gradedYear": 2018,
+   "type": "Hotel",
+   "active": false,
+   "source": "RDB star grading, 2018"
+  },
+  {
+   "name": "Heartland Hotel",
+   "city": "Kigali",
+   "district": "Nyarugenge",
+   "province": "Kigali City",
+   "stars": 1,
+   "gradedYear": 2018,
+   "type": "Hotel",
+   "active": false,
+   "source": "RDB star grading, 2018"
+  },
+  {
+   "name": "Fatima Hotel",
+   "city": "Musanze",
+   "district": "Musanze",
+   "province": "Northern Province",
+   "stars": 4,
+   "gradedYear": 2018,
+   "type": "Hotel",
+   "active": false,
+   "source": "RDB star grading, 2018"
+  },
+  {
+   "name": "Best View Hotel",
+   "city": "Musanze",
+   "district": "Musanze",
+   "province": "Northern Province",
+   "stars": 3,
+   "gradedYear": 2018,
+   "type": "Hotel",
+   "active": false,
+   "source": "RDB star grading, 2018"
+  },
+  {
+   "name": "Faraja Hotel",
+   "city": "Musanze",
+   "district": "Musanze",
+   "province": "Northern Province",
+   "stars": 2,
+   "gradedYear": 2018,
+   "type": "Hotel",
+   "active": false,
+   "source": "RDB star grading, 2018"
+  },
+  {
+   "name": "Saint Anne Hotel",
+   "city": "Musanze",
+   "district": "Musanze",
+   "province": "Northern Province",
+   "stars": 2,
+   "gradedYear": 2018,
+   "type": "Hotel",
+   "active": false,
+   "source": "RDB star grading, 2018"
+  },
+  {
+   "name": "Ubumwe Hotel Rubavu",
+   "city": "Gisenyi",
+   "district": "Rubavu",
+   "province": "Western Province",
+   "stars": 2,
+   "gradedYear": 2018,
+   "type": "Hotel",
+   "active": false,
+   "source": "RDB star grading, 2018"
+  },
+  {
+   "name": "Fanad Guest House",
+   "city": "Gisenyi",
+   "district": "Rubavu",
+   "province": "Western Province",
+   "stars": 2,
+   "gradedYear": 2018,
+   "type": "Hotel",
+   "active": false,
+   "source": "RDB star grading, 2018"
+  },
+  {
+   "name": "Reward Guest Rooms",
+   "city": "Gisenyi",
+   "district": "Rubavu",
+   "province": "Western Province",
+   "stars": 1,
+   "gradedYear": 2018,
+   "type": "Hotel",
+   "active": false,
+   "source": "RDB star grading, 2018"
+  },
+  {
+   "name": "Centre Diocésain de Pastorale Incuti",
+   "city": "Rusizi",
+   "district": "Rusizi",
+   "province": "Western Province",
+   "stars": 3,
+   "gradedYear": 2018,
+   "type": "Hotel",
+   "active": false,
+   "source": "RDB star grading, 2018"
+  },
+  {
+   "name": "Rusizi Progress Hotel",
+   "city": "Rusizi",
+   "district": "Rusizi",
+   "province": "Western Province",
+   "stars": 2,
+   "gradedYear": 2018,
+   "type": "Hotel",
+   "active": false,
+   "source": "RDB star grading, 2018"
+  },
+  {
+   "name": "Centre d'Accueil Saint François d'Assise",
+   "city": "Rusizi",
+   "district": "Rusizi",
+   "province": "Western Province",
+   "stars": 1,
+   "gradedYear": 2018,
+   "type": "Hotel",
+   "active": false,
+   "source": "RDB star grading, 2018"
+  },
+  {
+   "name": "Centre d'Accueil Mater Boni Consilii",
+   "city": "Huye",
+   "district": "Huye",
+   "province": "Southern Province",
+   "stars": 3,
+   "gradedYear": 2018,
+   "type": "Hotel",
+   "active": false,
+   "source": "RDB star grading, 2018"
+  },
+  {
+   "name": "Galileo Hotel",
+   "city": "Huye",
+   "district": "Huye",
+   "province": "Southern Province",
+   "stars": 2,
+   "gradedYear": 2018,
+   "type": "Hotel",
+   "active": false,
+   "source": "RDB star grading, 2018"
+  },
+  {
+   "name": "Crown Resort Hotel",
+   "city": "Huye",
+   "district": "Huye",
+   "province": "Southern Province",
+   "stars": 1,
+   "gradedYear": 2018,
+   "type": "Hotel",
+   "active": false,
+   "source": "RDB star grading, 2018"
+  },
+  {
+   "name": "Golden Monkey Hotel",
+   "city": "Nyamagabe",
+   "district": "Nyamagabe",
+   "province": "Southern Province",
+   "stars": 2,
+   "gradedYear": 2018,
+   "type": "Hotel",
+   "active": false,
+   "source": "RDB star grading, 2018"
+  },
+  {
+   "name": "Nyagatare Diplomat Hotel",
+   "city": "Nyagatare",
+   "district": "Nyagatare",
+   "province": "Eastern Province",
+   "stars": 3,
+   "gradedYear": 2018,
+   "type": "Hotel",
+   "active": false,
+   "source": "RDB star grading, 2018"
+  },
+  {
+   "name": "Ntende Hotel",
+   "city": "Gatsibo",
+   "district": "Gatsibo",
+   "province": "Eastern Province",
+   "stars": 2,
+   "gradedYear": 2018,
+   "type": "Hotel",
+   "active": false,
+   "source": "RDB star grading, 2018"
+  },
+  {
+   "name": "Elegancia Hotel",
+   "city": "Kayonza",
+   "district": "Kayonza",
+   "province": "Eastern Province",
+   "stars": 2,
+   "gradedYear": 2018,
+   "type": "Hotel",
+   "active": false,
+   "source": "RDB star grading, 2018"
+  },
+  {
+   "name": "Silent Hill Hotel",
+   "city": "Kayonza",
+   "district": "Kayonza",
+   "province": "Eastern Province",
+   "stars": 2,
+   "gradedYear": 2018,
+   "type": "Hotel",
+   "active": false,
+   "source": "RDB star grading, 2018"
+  },
+  {
+   "name": "Midland Motel",
+   "city": "Kayonza",
+   "district": "Kayonza",
+   "province": "Eastern Province",
+   "stars": 2,
+   "gradedYear": 2018,
+   "type": "Hotel",
+   "active": false,
+   "source": "RDB star grading, 2018"
+  },
+  {
+   "name": "Eastland Motel",
+   "city": "Kayonza",
+   "district": "Kayonza",
+   "province": "Eastern Province",
+   "stars": 1,
+   "gradedYear": 2018,
+   "type": "Hotel",
+   "active": false,
+   "source": "RDB star grading, 2018"
+  },
+  {
+   "name": "Centre Saint Joseph",
+   "city": "Ngoma",
+   "district": "Ngoma",
+   "province": "Eastern Province",
+   "stars": 2,
+   "gradedYear": 2018,
+   "type": "Hotel",
+   "active": false,
+   "source": "RDB star grading, 2018"
+  }
+ ],
+ "food": [
+  {
+   "name": "Question Coffee Gishushu",
+   "kind": "cafe",
+   "location": "8 KG 8 Ave, Gishushu, Kigali",
+   "description": "Speciality coffee grown by women farmers, with brewing and tasting classes.",
+   "contact": "+250 781 968 027",
+   "tags": [
+    "coffee-class"
+   ],
+   "source": "Living in Kigali; Wanderlog"
+  },
+  {
+   "name": "Rubia Coffee Roasters",
+   "kind": "cafe",
+   "location": "Kigali",
+   "description": "Coffee roaster and café. Ranked 54th in The World's 100 Best Coffee Shops 2026.",
+   "contact": null,
+   "tags": [
+    "award"
+   ],
+   "source": "The New Times, March 2026"
+  },
+  {
+   "name": "Kivu Noir",
+   "kind": "cafe",
+   "location": "Kiyovu, Kigali",
+   "description": "Stylish spot for Rwandan speciality coffee, breakfast and brunch.",
+   "contact": "kivunoir.com",
+   "tags": [
+    "brunch"
+   ],
+   "source": "Living in Kigali; Go Further, November 2026"
+  },
+  {
+   "name": "Inzora Rooftop Café",
+   "kind": "cafe",
+   "location": "Ikirezi Bookstore, 13 KG 5 Ave, Kigali",
+   "description": "Quiet rooftop behind a bookstore, with views over the hills.",
+   "contact": "+250 789 539 764",
+   "tags": [
+    "rooftop",
+    "work-friendly"
+   ],
+   "source": "Living in Kigali; Wanderlog"
+  },
+  {
+   "name": "Bourbon Coffee",
+   "kind": "cafe",
+   "location": "Kigali",
+   "description": "Rwandan coffee chain with several branches in the city.",
+   "contact": null,
+   "tags": [
+    "breakfast"
+   ],
+   "source": "Tripadvisor; Wikipedia"
+  },
+  {
+   "name": "Fika Café",
+   "kind": "cafe",
+   "location": "Kigali",
+   "description": "Small café with a relaxed feel and fresh food.",
+   "contact": null,
+   "tags": [],
+   "source": "Tripadvisor, 2026"
+  },
+  {
+   "name": "Brioche Gacuriro",
+   "kind": "cafe",
+   "location": "Gacuriro, Kigali",
+   "description": "Bakery café for pastries, sandwiches and coffee.",
+   "contact": null,
+   "tags": [
+    "bakery"
+   ],
+   "source": "Tripadvisor, 2026"
+  },
+  {
+   "name": "Baso Bakery",
+   "kind": "cafe",
+   "location": "Kigali",
+   "description": "Bakery known for its pastries and coffee.",
+   "contact": null,
+   "tags": [
+    "bakery"
+   ],
+   "source": "Go Further, November 2026; Tripadvisor"
+  },
+  {
+   "name": "Shokola Café",
+   "kind": "cafe",
+   "location": "Kigali Public Library, Kigali",
+   "description": "Rooftop café at the public library with city views.",
+   "contact": null,
+   "tags": [
+    "rooftop",
+    "work-friendly"
+   ],
+   "source": "Wanderlog"
+  },
+  {
+   "name": "Peacock Cafe & Gardens",
+   "kind": "cafe",
+   "location": "Kiyovu, Kigali",
+   "description": "Coffee shop and garden restaurant.",
+   "contact": null,
+   "tags": [
+    "garden"
+   ],
+   "source": "Hano"
+  },
+  {
+   "name": "Java House Kigali Heights",
+   "kind": "cafe",
+   "location": "Kigali Heights, Kigali",
+   "description": "East African chain, popular for breakfast.",
+   "contact": null,
+   "tags": [
+    "breakfast"
+   ],
+   "source": "Wanderlog"
+  },
+  {
+   "name": "One Cup Coffee Shop",
+   "kind": "cafe",
+   "location": "Kigali",
+   "description": "Coffee Shop of the Year at the 2026 Karisimbi Service Excellence Awards.",
+   "contact": null,
+   "tags": [
+    "award"
+   ],
+   "source": "The New Times, November 2026"
+  },
+  {
+   "name": "Chess Cafe Kigali",
+   "kind": "cafe",
+   "location": "Kigali",
+   "description": "Coffee with a game of chess.",
+   "contact": null,
+   "tags": [
+    "games"
+   ],
+   "source": "Tripadvisor, 2026"
+  },
+  {
+   "name": "Kultura Flavours of Asia",
+   "kind": "restaurant",
+   "location": "Kigali",
+   "description": "Asian food. Restaurant of the Year at the Rwanda Tourism Awards 2026.",
+   "contact": null,
+   "tags": [
+    "award"
+   ],
+   "source": "The New Times, November 2026"
+  },
+  {
+   "name": "Ruä",
+   "kind": "restaurant",
+   "location": "KG 668 St, Kimihurura, Kigali",
+   "description": "Modern Rwandan plates in the evening. On the Condé Nast Traveler Hot List 2025.",
+   "contact": null,
+   "tags": [
+    "award",
+    "dinner"
+   ],
+   "source": "Restaurants for Kings"
+  },
+  {
+   "name": "Meza Malonga",
+   "kind": "restaurant",
+   "location": "Kigali",
+   "description": "Chef Dieuveil Malonga's tasting menu of about ten courses. Booking only, dinner Wednesday to Saturday.",
+   "contact": null,
+   "tags": [
+    "fine-dining",
+    "dinner"
+   ],
+   "source": "Restaurants for Kings"
+  },
+  {
+   "name": "Repub Lounge",
+   "kind": "restaurant",
+   "location": "16 KG 674 St, Kigali",
+   "description": "African dishes to share.",
+   "contact": "+250 788 388 333",
+   "tags": [
+    "dinner"
+   ],
+   "source": "Tripadvisor; Wanderlog"
+  },
+  {
+   "name": "Filini Restaurant & Bar",
+   "kind": "restaurant",
+   "location": "Kigali",
+   "description": "Italian food and pizza.",
+   "contact": null,
+   "tags": [
+    "dinner"
+   ],
+   "source": "Tripadvisor, 2026"
+  },
+  {
+   "name": "Poivre Noir",
+   "kind": "restaurant",
+   "location": "Kigali",
+   "description": "Small French bistro. Reserving ahead is a good idea.",
+   "contact": null,
+   "tags": [
+    "dinner"
+   ],
+   "source": "Wanderlog"
+  },
+  {
+   "name": "Khana Khazana",
+   "kind": "restaurant",
+   "location": "Kigali",
+   "description": "Indian food.",
+   "contact": null,
+   "tags": [
+    "dinner"
+   ],
+   "source": "Lucalvry, 2026; Trip.com"
+  },
+  {
+   "name": "Luma & Lua",
+   "kind": "restaurant",
+   "location": "Kigali",
+   "description": "New Mediterranean restaurant that suits large groups.",
+   "contact": null,
+   "tags": [
+    "new",
+    "groups"
+   ],
+   "source": "TikTok reviews, July 2026"
+  },
+  {
+   "name": "Pili Pili",
+   "kind": "restaurant",
+   "location": "Kigali",
+   "description": "Bar of the Year at the Rwanda Tourism Awards 2026.",
+   "contact": null,
+   "tags": [
+    "award",
+    "nightlife"
+   ],
+   "source": "The New Times, November 2026"
+  }
+ ]
+}

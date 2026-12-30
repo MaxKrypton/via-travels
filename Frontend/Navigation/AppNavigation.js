@@ -117,6 +117,11 @@ const HomeStackNavigator = () => (
       }}
     />
     <Stack.Screen
+      name="Attractions"
+      component={AttractionsScreen}
+      options={{ headerShown: true, title: "Explore Rwanda" }}
+    />
+    <Stack.Screen
       name="Payment"
       component={PaymentScreen}
       options={{ headerTransparent: true, headerShown: true, title: "Payment" }}

@@ -187,6 +187,9 @@ An existing database also needs `npm run migrate`, once. It adds the booking, pa
 tables and columns, and does nothing if they are already there. Back up the database first (in Neon,
 create a branch). Without it, hotel pages fail with `column "commission_rate" does not exist`.
 
+To add the researched hotels, cafes and restaurants in `Backend/src/seed/rwanda-places.json`, run
+`npm run import:places` to see the list, then `npm run import:places -- save`.
+
 To test payments, run `npm run test-hotel`. It adds a room that costs 118 francs with tax. Hide it with
 `npm run test-hotel -- off`.
 

@@ -16,10 +16,12 @@ import {
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import apiService from '../services/api';
 import { useCurrency } from '../context/CurrencyContext';
+import { getContactAction, openContact } from '../utils/contact';
 
 const CATEGORIES = [
   { key: '', label: 'All', icon: 'globe-outline' },
   { key: 'attraction', label: 'Attractions', icon: 'binoculars' },
+  { key: 'food', label: 'Food & Coffee', icon: 'cafe-outline' },
   { key: 'accommodation', label: 'Stay', icon: 'bed-outline' },
   { key: 'activity', label: 'Activities', icon: 'walk' },
   { key: 'transport', label: 'Transport', icon: 'car-outline' },
@@ -44,12 +46,16 @@ const CATEGORY_TEXT_COLORS = {
   '': '#666',
 };
 
-export default function AttractionsScreen() {
+const isFood = (entry) => !!entry.tags?.includes('food-and-drink');
+const isInCategory = (entry, category) =>
+  category === 'food' ? isFood(entry) : entry.category === category && !isFood(entry);
+
+export default function AttractionsScreen({ route }) {
   const { selectedCurrency, formatPrice } = useCurrency();
   const [entries, setEntries] = useState([]);
   const [filtered, setFiltered] = useState([]);
-  const [activeCategory, setActiveCategory] = useState('');
-  const [search, setSearch] = useState('');
+  const [activeCategory, setActiveCategory] = useState(route?.params?.category || '');
+  const [search, setSearch] = useState(route?.params?.search || '');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [selectedEntry, setSelectedEntry] = useState(null);
@@ -77,7 +83,7 @@ export default function AttractionsScreen() {
 
   const applyFilters = (data, category, query) => {
     let result = data;
-    if (category) result = result.filter((e) => e.category === category);
+    if (category) result = result.filter((e) => isInCategory(e, category));
     if (query.trim()) {
       const q = query.toLowerCase();
       result = result.filter(
@@ -108,6 +114,7 @@ export default function AttractionsScreen() {
     if (selectedCurrency === 'RWF' && priceRWF > 0) return formatPrice(priceRWF, 'RWF');
     if (priceUSD > 0) return formatPrice(priceUSD, 'USD');
     if (priceRWF > 0) return formatPrice(priceRWF, 'RWF');
+    if (isFood(entry)) return entry.tags.includes('cafe') ? 'Café' : 'Restaurant';
     // No price on record is not the same as free.
     return ['attraction', 'activity'].includes(entry.category) ? 'No listed fee' : 'Ask for price';
   };
@@ -117,7 +124,7 @@ export default function AttractionsScreen() {
       <View style={styles.cardHeader}>
         <View style={[styles.categoryBadge, { backgroundColor: CATEGORY_COLORS[item.category] || CATEGORY_COLORS[''] }]}>
           <Text style={[styles.categoryBadgeText, { color: CATEGORY_TEXT_COLORS[item.category] || '#666' }]}>
-            {item.category}
+            {isFood(item) ? 'food & drink' : item.category}
           </Text>
         </View>
         <Text style={[styles.price, getEntryPriceValue(item) === 'No listed fee' && styles.freePrice]}>
@@ -228,7 +235,7 @@ export default function AttractionsScreen() {
               <ScrollView showsVerticalScrollIndicator={false}>
                 <View style={[styles.categoryBadge, { backgroundColor: CATEGORY_COLORS[selectedEntry.category], alignSelf: 'flex-start', marginBottom: 10 }]}>
                   <Text style={[styles.categoryBadgeText, { color: CATEGORY_TEXT_COLORS[selectedEntry.category] }]}>
-                    {selectedEntry.category}
+                    {isFood(selectedEntry) ? 'food & drink' : selectedEntry.category}
                   </Text>
                 </View>
                 <Text style={styles.modalTitle}>{selectedEntry.name}</Text>
@@ -239,13 +246,18 @@ export default function AttractionsScreen() {
                 <Text style={styles.modalDesc}>{selectedEntry.description}</Text>
 
                 <View style={styles.modalInfoRow}>
-                  <InfoItem icon="cash-outline" label={`Price (${selectedCurrency})`} value={getEntryPriceValue(selectedEntry)} />
+                  <InfoItem icon="pricetag-outline" label={isFood(selectedEntry) ? 'Type' : `Price (${selectedCurrency})`} value={getEntryPriceValue(selectedEntry)} />
                 </View>
-                {selectedEntry.contact && (
-                  <View style={styles.contactRow}>
-                    <Ionicons name="call-outline" size={15} color="#1995AD" />
-                    <Text style={styles.contactText}>{selectedEntry.contact}</Text>
-                  </View>
+                {!!getContactAction(selectedEntry.bookingContact) && (
+                  <TouchableOpacity
+                    style={styles.contactRow}
+                    onPress={() => openContact(getContactAction(selectedEntry.bookingContact))}
+                  >
+                    <Ionicons name="open-outline" size={16} color="#1995AD" />
+                    <Text style={styles.contactText}>
+                      {getContactAction(selectedEntry.bookingContact).label}
+                    </Text>
+                  </TouchableOpacity>
                 )}
               </ScrollView>
             )}
