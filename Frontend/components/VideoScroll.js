@@ -8,6 +8,7 @@ import {
   StatusBar,
   ActivityIndicator,
   TouchableOpacity,
+  RefreshControl,
 } from "react-native";
 import { Video, ResizeMode, Audio } from "expo-av";
 import { useCallback, useState, useRef, useEffect, memo, useContext } from "react";
@@ -18,6 +19,7 @@ import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
 import axios from "axios";
 import AuthContext from "../context/AuthContext";
+import useAppReloadRefresh from "../hooks/useAppReloadRefresh";
 
 // Memoized Video Item Component
 const VideoItem = memo(({
@@ -121,6 +123,41 @@ const VideoScroll = () => {
   const itemWidth = feedSize.width || windowWidth;
   const itemHeight = feedSize.height || windowHeight;
 
+  const fetchVideos = useCallback(async ({ showInitialLoader = true } = {}) => {
+    if (showInitialLoader) {
+      setIsLoading(true);
+    }
+    setError(null);
+
+    try {
+      const videoSource = `http://${ip}:8000/api/v1/content/videos/all`;
+      const response = await axios.get(videoSource);
+      const result = response.data;
+
+      if (result && result.data) {
+        setVideoFeed(result.data);
+        if (result.data.length > 0) {
+          setActivePostId(result.data[0].id);
+        }
+      } else {
+        setError("No videos found");
+      }
+    } catch (err) {
+      console.error("Error fetching videos:", err);
+      setError("Failed to load videos");
+    } finally {
+      if (showInitialLoader) {
+        setIsLoading(false);
+      }
+    }
+  }, [ip]);
+
+  const refreshVideoPage = useCallback(() => (
+    fetchVideos({ showInitialLoader: false })
+  ), [fetchVideos]);
+
+  const { refreshing, onRefresh } = useAppReloadRefresh(refreshVideoPage);
+
   useEffect(() => {
     const setupAudio = async () => {
       try {
@@ -138,31 +175,8 @@ const VideoScroll = () => {
   }, []);
 
   useEffect(() => {
-    const fetchVideos = async () => {
-      setIsLoading(true);
-      try {
-        const videoSource = `http://${ip}:8000/api/v1/content/videos/all`;
-        const response = await axios.get(videoSource);
-        const result = response.data;
-
-        if (result && result.data) {
-          setVideoFeed(result.data);
-          if (result.data.length > 0) {
-            setActivePostId(result.data[0].id);
-          }
-        } else {
-          setError("No videos found");
-        }
-      } catch (err) {
-        console.error("Error fetching videos:", err);
-        setError("Failed to load videos");
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
     fetchVideos();
-  }, []);
+  }, [fetchVideos]);
 
   useEffect(() => {
     StatusBar.setHidden(true);
@@ -298,25 +312,7 @@ const VideoScroll = () => {
         <Text style={styles.errorText}>{error}</Text>
         <TouchableOpacity
           style={styles.retryButton}
-          onPress={() => {
-            setError(null);
-            setIsLoading(true);
-            axios.get(`http://${ip}:8000/api/v1/content/videos/all`)
-              .then(response => {
-                if (response.data && response.data.data) {
-                  setVideoFeed(response.data.data);
-                  if (response.data.data.length > 0) {
-                    setActivePostId(response.data.data[0].id);
-                  }
-                  setIsLoading(false);
-                }
-              })
-              .catch(err => {
-                console.error("Error retrying video fetch:", err);
-                setError("Failed to load videos");
-                setIsLoading(false);
-              });
-          }}
+          onPress={() => fetchVideos()}
         >
           <Text style={styles.retryText}>Retry</Text>
         </TouchableOpacity>
@@ -356,6 +352,14 @@ const VideoScroll = () => {
           index,
         })}
         decelerationRate="fast"
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor="#1995AD"
+            colors={["#1995AD"]}
+          />
+        }
       />
     </View>
   );

@@ -139,6 +139,7 @@ export class AuthenticationRepository {
         email_verified: userTable.email_verified,
         user_created_at: userTable.created_at,
         user_updated_at: userTable.updated_at,
+        role: userRolesTable.roles,
 
         // Profile fields (will be null if no profile exists)
         profileId: userProfiles.id,
@@ -154,6 +155,7 @@ export class AuthenticationRepository {
       })
       .from(userTable)
       .leftJoin(userProfiles, eq(userTable.id, userProfiles.user_id))
+      .leftJoin(userRolesTable, eq(userTable.id, userRolesTable.user_id))
       .where(eq(userTable.email, email))
       .limit(1);
 
@@ -177,6 +179,28 @@ export class AuthenticationRepository {
       .leftJoin(userProfiles, eq(userTable.id, userProfiles.user_id))
       .leftJoin(userRolesTable, eq(userTable.id, userRolesTable.user_id))
       .where(eq(userTable.email, email))
+      .limit(1);
+
+    return user[0];
+  }
+
+  async findUserByIdForAuth(userId: string): Promise<any> {
+    const user = await database
+      .select({
+        id: userTable.id,
+        username: userTable.username,
+        email: userTable.email,
+        password: userTable.password,
+        email_verified: userTable.email_verified,
+        preferred_language: userProfiles.preferred_language,
+        preferred_currency: userProfiles.preferred_currency,
+        phone_number: userProfiles.phone_number,
+        role: userRolesTable.roles
+      })
+      .from(userTable)
+      .leftJoin(userProfiles, eq(userTable.id, userProfiles.user_id))
+      .leftJoin(userRolesTable, eq(userTable.id, userRolesTable.user_id))
+      .where(eq(userTable.id, userId))
       .limit(1);
 
     return user[0];

@@ -1,86 +1,59 @@
-import { View, Text, TouchableOpacity, Image, FlatList, StyleSheet } from 'react-native'
-import React, { useContext, useEffect, useState } from 'react'
+import { View, Text, Image, StyleSheet } from 'react-native'
+import React from 'react'
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import axios from "axios"
-import AuthContext from '../context/AuthContext';
 import { useCurrency } from '../context/CurrencyContext';
 
 const RoomComponent = ({roomInfo}) => {
-
-  const {currentID, currentRoomId, setCurrentRoomId, ip} = useContext(AuthContext)
   const { formatPrice } = useCurrency();
-  const [room, setRoom] = useState()
-  
-useEffect(() =>{
-  // Getting The Room
-  const url = `http://${ip}:8000/api/v1/hotels/rooms/${currentID}`
-  axios.get(url)
-  .then((response) =>{
-    const results = response.data
-    const roomDetail = results.data
-    setRoom(roomDetail)
-  })
-  .catch((error) =>{
-    console.log("This is the error ",error);
-  })
-}, [])
+  const rooms = Array.isArray(roomInfo) ? roomInfo : [];
 
   return (
-    <FlatList 
-      data={roomInfo}
-      keyExtractor={(item, index) => item?.id?.toString() || `room-${index}`}
-      contentContainerStyle={styles.listContainer}
-      renderItem={({item}) =>{
-        return (
-          <View style={styles.roomCard}>
-            {/* Main Card Container */}
-            <View style={styles.cardContent}>
-              {/* Image */}
-              <Image
-                source={require("../assets/images/singel.jpeg")}
-                style={styles.roomImage}
-              />
-              
-              {/* Details Container */}
-              <View style={styles.detailsContainer}>
-                {/* Header Row - Room Type and Price */}
-                <View style={styles.headerRow}>
-                  <Text style={styles.roomType} numberOfLines={1}>
-                    {item?.roomType}
-                  </Text>
-                  <Text style={styles.price}>
-                    {formatPrice(item?.roomFee || 0, item?.currency || 'RWF')}
-                  </Text>
-                </View>
-                
-                {/* Description */}
-                <Text style={styles.description} numberOfLines={2}>
-                  {item?.description}
+    <View style={styles.listContainer}>
+      {rooms.map((item, index) => (
+        <View
+          key={item?.id?.toString() || `room-${index}`}
+          style={styles.roomCard}
+        >
+          <View style={styles.cardContent}>
+            <Image
+              source={require("../assets/images/singel.jpeg")}
+              style={styles.roomImage}
+            />
+
+            <View style={styles.detailsContainer}>
+              <View style={styles.headerRow}>
+                <Text style={styles.roomType} numberOfLines={1}>
+                  {item?.roomType}
                 </Text>
-                
-                {/* Max Occupancy */}
-                <Text style={styles.occupancy}>
-                  Max Occupancy: <Text style={styles.occupancyBold}>{item?.maxOccupancy} People</Text>
+                <Text style={styles.price}>
+                  {formatPrice(item?.roomFee || 0, item?.currency || 'RWF')}
                 </Text>
               </View>
-            </View>
-            
-            {/* Availability Footer */}
-            <View style={styles.footer}>
-              <View style={styles.availableContainer}>
-                <MaterialCommunityIcons name="check-circle" size={20} color="#4cbf04" />
-                <Text style={styles.availableText}>Available</Text>
-              </View>
-              
-              <View style={styles.roomsCountContainer}>
-                <Text style={styles.roomsCount}>5 Rooms</Text>
-                <MaterialCommunityIcons name="sticker-check" size={20} color="#4cbf04" />
-              </View>
+
+              <Text style={styles.description} numberOfLines={2}>
+                {item?.description}
+              </Text>
+
+              <Text style={styles.occupancy}>
+                Max Occupancy: <Text style={styles.occupancyBold}>{item?.maxOccupancy} People</Text>
+              </Text>
             </View>
           </View>
-        )
-      }}
-    />
+
+          <View style={styles.footer}>
+            <View style={styles.availableContainer}>
+              <MaterialCommunityIcons name="check-circle" size={20} color="#4cbf04" />
+              <Text style={styles.availableText}>Available</Text>
+            </View>
+
+            <View style={styles.roomsCountContainer}>
+              <Text style={styles.roomsCount}>5 Rooms</Text>
+              <MaterialCommunityIcons name="sticker-check" size={20} color="#4cbf04" />
+            </View>
+          </View>
+        </View>
+      ))}
+    </View>
   )
 }
 

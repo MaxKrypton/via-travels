@@ -21,12 +21,12 @@ import axios from "axios";
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import AuthContext from "../context/AuthContext";
 
-const SignUpScreen = ({ onOpenLegal }) => {
+const SignUpScreen = ({ onOpenLegal, onRegistrationSuccess }) => {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const navigation = useNavigation();
-  const { setSignedIn, ip } = useContext(AuthContext);
+  const { ip } = useContext(AuthContext);
   const [isLoading, setIsLoading] = useState(false);
 
   const openLegalDocument = () => {
@@ -77,20 +77,20 @@ const SignUpScreen = ({ onOpenLegal }) => {
             {
               text: "OK",
               onPress: () => {
-                // Clear the form
+                // Clear the form only after the account was created.
                 setName("");
                 setEmail("");
                 setPassword("");
-                
-                // Navigate to sign in
-                navigation.navigate("SignIn");
+
+                if (onRegistrationSuccess) {
+                  onRegistrationSuccess();
+                } else {
+                  navigation.navigate("SignIn");
+                }
               }
             }
           ]
         );
-
-        // Update context to show not verified status
-        setSignedIn(false);
 
       } else {
         Alert.alert("Registration Failed", result.message || "Please try again");

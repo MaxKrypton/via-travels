@@ -95,23 +95,31 @@ class Hotels {
 
         const userExists = await AuthData.checkExistingUserWithData(hotelData.management_email as string);
 
-        const { emailValidationMessage, emailValidationStatus, data } = userExists;
+        const { emailValidationStatus, data: existingManager } = userExists;
 
-        if (emailValidationStatus !== HttpStatusCodes.OK) {
-          // a user exists, we need to update records in the hotel management Table
+        if (emailValidationStatus !== HttpStatusCodes.OK && existingManager?.id) {
           await database.insert(hotelManagement).values({
-            user_id: data?.id as string,
+            user_id: existingManager.id,
             hotel_id: createdHotel.id
           })
 
-          // a user exists, we need to update the roles to hotel manager
-          await database.update(userRolesTable).set({
-            user_id: data?.id as string,
+          const updatedRoles = await database.update(userRolesTable).set({
             roles: "hotel-manager"
-          })
-        }
+          }).where(eq(userRolesTable.user_id, existingManager.id)).returning();
 
-        // Register user's email and update records in the hotel management
+          if (updatedRoles.length === 0) {
+            await database.insert(userRolesTable).values({
+              user_id: existingManager.id,
+              roles: "hotel-manager"
+            });
+          }
+
+          return {
+            data: createdHotel,
+            message: 'Hotel profile successfully created and linked to the existing hotel manager.',
+            status: HttpStatusCodes.CREATED,
+          };
+        }
 
         // Generate password
         const password = AuthData.generateSecurePassword();
@@ -423,4 +431,3 @@ class Hotels {
 }
 
 export const hotelRepository = new Hotels();
-

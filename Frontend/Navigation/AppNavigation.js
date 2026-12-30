@@ -31,6 +31,7 @@ import AuthContext from "../context/AuthContext";
 import ItineraryScreen from "../screens/ItineraryScreen";
 import AttractionsScreen from "../screens/AttractionsScreen";
 import SavedItinerariesScreen from "../screens/SavedItinerariesScreen";
+import MyBookingsScreen from "../screens/MyBookingsScreen";
 
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
@@ -78,70 +79,250 @@ const TabNavigator = () => (
 // ── Home stack ───────────────────────────────────────────────────────────────
 const HomeStackNavigator = () => (
   <Stack.Navigator initialRouteName={HOME_MAIN}>
-    <Stack.Screen name={HOME_MAIN} component={HomeScreen} options={{ headerShown: false }} />
-    <Stack.Screen name="Hotel Profile" component={HotelProfile} options={{ headerTransparent: true, headerShown: true, title: "" }} />
-    <Stack.Screen name="Gallery" component={Gallery} options={{ headerTransparent: true, headerShown: true, title: "" }} />
-    <Stack.Screen name="Reviews" component={ReviewsScreen} options={{ headerTransparent: true, headerShown: true, title: "" }} />
-    <Stack.Screen name="Top Places Gallery" component={TopPlacesGallery} options={{ headerTransparent: true, headerShown: true, title: "Top" }} />
-    <Stack.Screen name="Booking" component={BookingScreen} options={{ headerTransparent: true, headerShown: true, title: "Booking Details" }} />
-    <Stack.Screen name="Notification" component={NotificationScreen} options={{ headerTransparent: true, headerShown: true, title: "Notification" }} />
+    <Stack.Screen
+      name={HOME_MAIN}
+      component={HomeScreen}
+      options={{ headerShown: false }}
+    />
+    <Stack.Screen
+      name="Hotel Profile"
+      component={HotelProfile}
+      options={{ headerTransparent: true, headerShown: true, title: "" }}
+    />
+    <Stack.Screen
+      name="Gallery"
+      component={Gallery}
+      options={{ headerTransparent: true, headerShown: true, title: "" }}
+    />
+    <Stack.Screen
+      name="Reviews"
+      component={ReviewsScreen}
+      options={{ headerTransparent: true, headerShown: true, title: "" }}
+    />
+    <Stack.Screen
+      name="Top Places Gallery"
+      component={TopPlacesGallery}
+      options={{ headerTransparent: true, headerShown: true, title: "Top" }}
+    />
+    <Stack.Screen
+      name="Booking"
+      component={BookingScreen}
+      options={{
+        headerTransparent: true,
+        headerShown: true,
+        title: "Booking Details",
+      }}
+    />
+    <Stack.Screen
+      name="Bookings"
+      component={MyBookingsScreen}
+      options={{ headerShown: false }}
+    />
+    <Stack.Screen
+      name="Notification"
+      component={NotificationScreen}
+      options={{
+        headerTransparent: true,
+        headerShown: true,
+        title: "Notification",
+      }}
+    />
   </Stack.Navigator>
 );
 
 // ── Search stack ─────────────────────────────────────────────────────────────
 const SearchNavigator = () => (
   <Stack.Navigator initialRouteName={SEARCH_MAIN}>
-    <Stack.Screen name={SEARCH_MAIN} component={SearchScreen} options={{ headerTransparent: true, headerShown: true, title: "" }} />
-    <Stack.Screen name="Hotel Profile" component={HotelProfile} options={{ headerTransparent: true, headerShown: true, title: "" }} />
-    <Stack.Screen name="Booking" component={BookingScreen} options={{ headerTransparent: true, headerShown: true, title: "Booking Details" }} />
-    <Stack.Screen name="Reviews" component={ReviewsScreen} options={{ headerTransparent: true, headerShown: true, title: "" }} />
-    <Stack.Screen name="Gallery" component={Gallery} options={{ headerTransparent: true, headerShown: true, title: "" }} />
-    <Stack.Screen name="Payment" component={PaymentScreen} options={{ headerTransparent: true, headerShown: true, title: "Payment" }} />
-    <Stack.Screen name="BookingConfirmation" component={BookingConfirmationScreen} options={{ headerShown: false }} />
+    <Stack.Screen
+      name={SEARCH_MAIN}
+      component={SearchScreen}
+      options={{ headerTransparent: true, headerShown: true, title: "" }}
+    />
+    <Stack.Screen
+      name="Hotel Profile"
+      component={HotelProfile}
+      options={{ headerTransparent: true, headerShown: true, title: "" }}
+    />
+    <Stack.Screen
+      name="Booking"
+      component={BookingScreen}
+      options={{
+        headerTransparent: true,
+        headerShown: true,
+        title: "Booking Details",
+      }}
+    />
+    <Stack.Screen
+      name="Reviews"
+      component={ReviewsScreen}
+      options={{ headerTransparent: true, headerShown: true, title: "" }}
+    />
+    <Stack.Screen
+      name="Gallery"
+      component={Gallery}
+      options={{ headerTransparent: true, headerShown: true, title: "" }}
+    />
+    <Stack.Screen
+      name="Payment"
+      component={PaymentScreen}
+      options={{ headerTransparent: true, headerShown: true, title: "Payment" }}
+    />
+    <Stack.Screen
+      name="BookingConfirmation"
+      component={BookingConfirmationScreen}
+      options={{ headerShown: false }}
+    />
+    <Stack.Screen
+      name="Bookings"
+      component={MyBookingsScreen}
+      options={{ headerShown: false }}
+    />
   </Stack.Navigator>
 );
 
 // ── Plan stack (new Via Travels feature) ────────────────────────────────────
 const PlanStackNavigator = () => (
   <Stack.Navigator initialRouteName={PLAN_MAIN}>
-    <Stack.Screen name={PLAN_MAIN} component={ItineraryScreen} options={{ headerShown: false }} />
-    <Stack.Screen name="Attractions" component={AttractionsScreen} options={{ headerShown: false }} />
-    <Stack.Screen name="Saved Itineraries" component={SavedItinerariesScreen} options={{ headerShown: false }} />
+    <Stack.Screen
+      name={PLAN_MAIN}
+      component={ItineraryScreen}
+      options={{ headerShown: false }}
+    />
+    <Stack.Screen
+      name="Attractions"
+      component={AttractionsScreen}
+      options={{ headerShown: false }}
+    />
+    <Stack.Screen
+      name="Saved Itineraries"
+      component={SavedItinerariesScreen}
+      options={{ headerShown: false }}
+    />
+    <Stack.Screen
+      name="Hotel Profile"
+      component={HotelProfile}
+      options={{ headerTransparent: true, headerShown: true, title: "" }}
+    />
+    <Stack.Screen
+      name="Gallery"
+      component={Gallery}
+      options={{ headerTransparent: true, headerShown: true, title: "" }}
+    />
+    <Stack.Screen
+      name="Reviews"
+      component={ReviewsScreen}
+      options={{ headerTransparent: true, headerShown: true, title: "" }}
+    />
+    <Stack.Screen
+      name="Booking"
+      component={BookingScreen}
+      options={{
+        headerTransparent: true,
+        headerShown: true,
+        title: "Booking Details",
+      }}
+    />
+    <Stack.Screen
+      name="Payment"
+      component={PaymentScreen}
+      options={{ headerTransparent: true, headerShown: true, title: "Payment" }}
+    />
+    <Stack.Screen
+      name="BookingConfirmation"
+      component={BookingConfirmationScreen}
+      options={{ headerShown: false }}
+    />
+    <Stack.Screen
+      name="Bookings"
+      component={MyBookingsScreen}
+      options={{ headerShown: false }}
+    />
   </Stack.Navigator>
 );
 
 // ── Profile stack ────────────────────────────────────────────────────────────
 const ProfileNavigator = () => (
   <Stack.Navigator>
-    <Stack.Screen name={PROFILE} component={ProfileScreen} options={{ headerTransparent: true, headerShown: true, title: "" }} />
-    <Stack.Screen name="Personal Info" component={PersonalDetails} options={{ headerTransparent: true, headerShown: true, title: "" }} />
-    <Stack.Screen name="Saved Itineraries" component={SavedItinerariesScreen} options={{ headerShown: false }} />
-    <Stack.Screen name="HelpSupport" component={HelpSupportScreen} options={{ headerTransparent: true, headerShown: true, title: "" }} />
-    <Stack.Screen name="Privacy" component={PrivacyScreen} options={{ headerTransparent: true, headerShown: true, title: "" }} />
-    <Stack.Screen name="ReportProblem" component={ReportProblemScreen} options={{ headerTransparent: true, headerShown: true, title: "" }} />
-    <Stack.Screen name="Security" component={SecurityScreen} options={{ headerTransparent: true, headerShown: true, title: "" }} />
-    <Stack.Screen name="TermsCondition" component={TermsConditionsScreen} options={{ headerTransparent: true, headerShown: true, title: "" }} />
+    <Stack.Screen
+      name={PROFILE}
+      component={ProfileScreen}
+      options={{ headerTransparent: true, headerShown: true, title: "" }}
+    />
+    <Stack.Screen
+      name="Personal Info"
+      component={PersonalDetails}
+      options={{ headerTransparent: true, headerShown: true, title: "" }}
+    />
+    <Stack.Screen
+      name="Bookings"
+      component={MyBookingsScreen}
+      options={{ headerShown: false }}
+    />
+    <Stack.Screen
+      name="Saved Itineraries"
+      component={SavedItinerariesScreen}
+      options={{ headerShown: false }}
+    />
+    <Stack.Screen
+      name="HelpSupport"
+      component={HelpSupportScreen}
+      options={{ headerTransparent: true, headerShown: true, title: "" }}
+    />
+    <Stack.Screen
+      name="Privacy"
+      component={PrivacyScreen}
+      options={{ headerTransparent: true, headerShown: true, title: "" }}
+    />
+    <Stack.Screen
+      name="ReportProblem"
+      component={ReportProblemScreen}
+      options={{ headerTransparent: true, headerShown: true, title: "" }}
+    />
+    <Stack.Screen
+      name="Security"
+      component={SecurityScreen}
+      options={{ headerTransparent: true, headerShown: true, title: "" }}
+    />
+    <Stack.Screen
+      name="TermsCondition"
+      component={TermsConditionsScreen}
+      options={{ headerTransparent: true, headerShown: true, title: "" }}
+    />
   </Stack.Navigator>
 );
 
 // ── Root ─────────────────────────────────────────────────────────────────────
 export default function AppNavigation() {
-  const { isAuthenticated, isLoading, authRedirectScreen } = useContext(AuthContext);
+  const { isAuthenticated, isLoading, authRedirectScreen } =
+    useContext(AuthContext);
 
   return (
     <NavigationContainer>
       {isLoading ? (
-        <View style={{ flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: "#fff" }}>
+        <View
+          style={{
+            flex: 1,
+            justifyContent: "center",
+            alignItems: "center",
+            backgroundColor: "#fff",
+          }}
+        >
           <ActivityIndicator size="large" color="#1995AD" />
         </View>
       ) : isAuthenticated ? (
         <TabNavigator />
       ) : (
-        <Stack.Navigator initialRouteName={authRedirectScreen || "Welcome"} screenOptions={{ headerShown: false }}>
+        <Stack.Navigator
+          initialRouteName={authRedirectScreen || "Welcome"}
+          screenOptions={{ headerShown: false }}
+        >
           <Stack.Screen name="Welcome" component={WelcomeScreen} />
           <Stack.Screen name="SignIn" component={SignInScreen} />
           <Stack.Screen name="SignUp" component={SignUpScreen} />
-          <Stack.Screen name="TermsCondition" component={TermsConditionsScreen} />
+          <Stack.Screen
+            name="TermsCondition"
+            component={TermsConditionsScreen}
+          />
         </Stack.Navigator>
       )}
     </NavigationContainer>

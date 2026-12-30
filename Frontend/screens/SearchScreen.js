@@ -7,81 +7,96 @@ import {
   Image,
   TextInput,
   Modal,
-  TouchableOpacity
+  TouchableOpacity,
+  RefreshControl,
 } from "react-native";
-import React, { useState, useContext, useEffect } from "react";
-import Octicons from '@expo/vector-icons/Octicons';
+import React, { useState, useContext, useEffect, useCallback } from "react";
+import Octicons from "@expo/vector-icons/Octicons";
 import { Feather } from "@expo/vector-icons";
 import AuthContext from "../context/AuthContext";
 import WelcomeScreen from "./WelcomeScreen";
 import { useNavigation } from "@react-navigation/native";
+import useAppReloadRefresh from "../hooks/useAppReloadRefresh";
+import apiService from "../services/api";
 
 const SearchScreen = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [filteredHotels, setFilteredHotels] = useState([]);
-  const { signedIn, hotelData, setCurrentID } = useContext(AuthContext);
+  const { signedIn, hotelData, setCurrentID, saveHotelData } =
+    useContext(AuthContext);
   const navigation = useNavigation();
-  const [searchMode, setSearchMode] = useState("all"); // "all", "name", or "region"
+  const [searchMode, setSearchMode] = useState("all");
+
+  const filterHotels = useCallback(
+    (hotels, text, mode = searchMode) => {
+      if (!hotels || !Array.isArray(hotels)) {
+        return [];
+      }
+
+      if (text.trim() === "") {
+        return hotels;
+      }
+
+      const query = text.toLowerCase();
+      return hotels.filter((hotel) => {
+        const nameMatch = (hotel.name || "").toLowerCase().includes(query);
+        const addressMatch =
+          (hotel.streetAddress &&
+            hotel.streetAddress.toLowerCase().includes(query)) ||
+          (hotel.city && hotel.city.toLowerCase().includes(query)) ||
+          (hotel.region && hotel.region.toLowerCase().includes(query));
+
+        switch (mode) {
+          case "name":
+            return nameMatch;
+          case "region":
+            return addressMatch;
+          case "all":
+          default:
+            return nameMatch || addressMatch;
+        }
+      });
+    },
+    [searchMode],
+  );
+
+  const refreshHotels = useCallback(async () => {
+    const response = await apiService.hotels.getAll();
+    const nextHotels = response.data?.data || [];
+    await saveHotelData(nextHotels);
+    setFilteredHotels(filterHotels(nextHotels, searchQuery));
+  }, [filterHotels, saveHotelData, searchQuery]);
+
+  const { refreshing, onRefresh } = useAppReloadRefresh(refreshHotels);
 
   useEffect(() => {
-    // Initialize filtered hotels with all hotels
     if (hotelData && Array.isArray(hotelData)) {
-      setFilteredHotels(hotelData);
+      setFilteredHotels(filterHotels(hotelData, searchQuery));
     }
-  }, [hotelData]);
+  }, [filterHotels, hotelData, searchQuery]);
 
-  // Function to handle search
   const handleSearch = (text) => {
     setSearchQuery(text);
-
-    if (!hotelData || !Array.isArray(hotelData)) {
-      return;
-    }
-
-    if (text.trim() === "") {
-      setFilteredHotels(hotelData);
-      return;
-    }
-
-    const query = text.toLowerCase();
-    const filtered = hotelData.filter((hotel) => {
-      const nameMatch = hotel.name.toLowerCase().includes(query);
-      const addressMatch = 
-        (hotel.streetAddress && hotel.streetAddress.toLowerCase().includes(query)) ||
-        (hotel.city && hotel.city.toLowerCase().includes(query)) ||
-        (hotel.region && hotel.region.toLowerCase().includes(query));
-      
-      switch (searchMode) {
-        case "name":
-          return nameMatch;
-        case "region":
-          return addressMatch;
-        case "all":
-        default:
-          return nameMatch || addressMatch;
-      }
-    });
-    
-    setFilteredHotels(filtered);
+    setFilteredHotels(filterHotels(hotelData, text));
   };
 
-  // Toggle search mode
   const toggleSearchMode = () => {
     const modes = ["all", "name", "region"];
     const currentIndex = modes.indexOf(searchMode);
     const nextIndex = (currentIndex + 1) % modes.length;
-    setSearchMode(modes[nextIndex]);
-    
-    // Re-apply search with new mode
-    handleSearch(searchQuery);
+    const nextMode = modes[nextIndex];
+    setSearchMode(nextMode);
+    setFilteredHotels(filterHotels(hotelData, searchQuery, nextMode));
   };
 
-  // Get search mode display text
   const getSearchModeText = () => {
     switch (searchMode) {
-      case "name": return "Search by name";
-      case "region": return "Search by region";
-      default: return "Search all";
+      case "name":
+        return "Search by name";
+      case "region":
+        return "Search by region";
+      default:
+        return "Search all";
     }
   };
 
@@ -91,17 +106,32 @@ const SearchScreen = () => {
         <WelcomeScreen />
       </Modal>
     );
-  } else {
-    return (
-      <View style={{ backgroundColor: "rgb(247, 247, 247)", flex: 1 }}>
-        <ScrollView>
-          <View style={{
-            width: "100%",
-            borderRadius: 10,
-            marginBottom: 25,
-            height: 240,
-          }}>
-            <View style={{ width: "100%", height: "100%", position: "absolute" }}>
+  }
+
+  return (
+    <View style={{ backgroundColor: "rgb(247, 247, 247)", flex: 1 }}>
+      <ScrollView
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor="#1995AD"
+            colors={["#1995AD"]}
+          />
+        }
+      >
+        <SafeAreaView>
+          <View
+            style={{
+              width: "100%",
+              borderRadius: 10,
+              marginBottom: 25,
+              height: 240,
+            }}
+          >
+            <View
+              style={{ width: "100%", height: "100%", position: "absolute" }}
+            >
               <Image
                 source={require("../assets/images/banner.webp")}
                 style={{ width: "100%", height: 250 }}
@@ -133,8 +163,8 @@ const SearchScreen = () => {
 
           <View style={styles.resultHeader}>
             <Text style={styles.sectionTitle}>
-              {searchQuery.trim() === "" 
-                ? "Suggested Places" 
+              {searchQuery.trim() === ""
+                ? "Suggested Places"
                 : `Search Results (${filteredHotels.length})`}
             </Text>
             {searchQuery.trim() !== "" && (
@@ -142,14 +172,14 @@ const SearchScreen = () => {
             )}
           </View>
 
-          {/* No results message */}
           {searchQuery.trim() !== "" && filteredHotels.length === 0 && (
             <View style={styles.noResults}>
-              <Text style={styles.noResultsText}>No hotels found matching "{searchQuery}"</Text>
+              <Text style={styles.noResultsText}>
+                No hotels found matching "{searchQuery}"
+              </Text>
             </View>
           )}
 
-          {/* Places */}
           <View style={{ width: "100%" }}>
             {filteredHotels.map((item) => {
               return (
@@ -161,24 +191,35 @@ const SearchScreen = () => {
                   }}
                 >
                   <View style={styles.hotelItem}>
-                    <Image 
-                      source={{ uri: item.media && item.media[0] ? item.media[0].url : "https://via.placeholder.com/120x100" }} 
+                    <Image
+                      source={{
+                        uri:
+                          item.media && item.media[0]
+                            ? item.media[0].url
+                            : "https://via.placeholder.com/120x100",
+                      }}
                       style={styles.hotelImage}
                     />
                     <View style={styles.hotelInfo}>
                       <Text style={styles.hotelName}>{item.name}</Text>
-                      <Text style={styles.hotelAddress}>{item.streetAddress}</Text>
-                      {item.city && <Text style={styles.hotelRegion}>{item.city}, {item.region}</Text>}
+                      <Text style={styles.hotelAddress}>
+                        {item.streetAddress || item.street_address}
+                      </Text>
+                      {item.city && (
+                        <Text style={styles.hotelRegion}>
+                          {item.city}, {item.region}
+                        </Text>
+                      )}
                     </View>
                   </View>
                 </TouchableOpacity>
               );
             })}
           </View>
-        </ScrollView>
-      </View>
-    );
-  }
+        </SafeAreaView>
+      </ScrollView>
+    </View>
+  );
 };
 
 export default SearchScreen;
@@ -195,7 +236,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     flexDirection: "row",
     borderColor: "rgb(233, 233, 233)",
-    top: 200
+    top: 200,
   },
   resultHeader: {
     flexDirection: "row",
@@ -262,5 +303,5 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: "rgb(120, 120, 120)",
     textAlign: "center",
-  }
+  },
 });

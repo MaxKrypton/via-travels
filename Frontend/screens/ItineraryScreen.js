@@ -8,15 +8,19 @@ import {
   TextInput,
   ActivityIndicator,
   Alert,
+  Image,
+  Linking,
   SafeAreaView,
   StatusBar,
   Platform,
+  RefreshControl,
 } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import AuthContext from '../context/AuthContext';
 import apiService from '../services/api';
 import { useCurrency } from '../context/CurrencyContext';
+import useAppReloadRefresh from '../hooks/useAppReloadRefresh';
 
 const INTERESTS = [
   { label: 'Wildlife', icon: 'paw-outline' },
@@ -36,8 +40,14 @@ const INTERESTS = [
 const DAY_IN_MS = 24 * 60 * 60 * 1000;
 
 export default function ItineraryScreen({ navigation }) {
-  const { authToken, isAuthenticated, logout } = useContext(AuthContext);
+  const { authToken, isAuthenticated, logout, setCurrentID } = useContext(AuthContext);
   const { selectedCurrency, getCurrencySymbol } = useCurrency();
+  const scrollRef = useRef(null);
+  const refreshCurrentItineraryPage = React.useCallback(async () => {
+    setActiveDatePicker(null);
+    scrollRef.current?.scrollTo({ y: 0, animated: true });
+  }, []);
+  const { refreshing, onRefresh } = useAppReloadRefresh(refreshCurrentItineraryPage);
 
   // Form state
   const [startDate, setStartDate] = useState(null);
@@ -49,10 +59,9 @@ export default function ItineraryScreen({ navigation }) {
 
   // Result state
   const [itinerary, setItinerary] = useState(null);
+  const [itineraryHotels, setItineraryHotels] = useState([]);
   const [loading, setLoading] = useState(false);
   const [showResult, setShowResult] = useState(false);
-
-  const scrollRef = useRef(null);
 
   const normalizeDate = (date) =>
     new Date(date.getFullYear(), date.getMonth(), date.getDate());
@@ -161,6 +170,7 @@ export default function ItineraryScreen({ navigation }) {
       const result = response.data?.data;
       if (result) {
         setItinerary(result.itinerary);
+        setItineraryHotels(result.hotels || []);
         setShowResult(true);
         setTimeout(() => scrollRef.current?.scrollTo({ y: 0, animated: true }), 100);
       }
@@ -177,6 +187,58 @@ export default function ItineraryScreen({ navigation }) {
   const handleReset = () => {
     setShowResult(false);
     setItinerary(null);
+    setItineraryHotels([]);
+  };
+
+  const openExternalLink = async (url, fallbackMessage) => {
+    try {
+      const supported = await Linking.canOpenURL(url);
+      if (!supported) {
+        Alert.alert('Not Available', fallbackMessage);
+        return;
+      }
+
+      await Linking.openURL(url);
+    } catch (error) {
+      Alert.alert('Not Available', fallbackMessage);
+    }
+  };
+
+  const callHotel = (phoneNumber) => {
+    if (!phoneNumber) {
+      Alert.alert('No phone number', 'This hotel does not have a phone number listed.');
+      return;
+    }
+
+    openExternalLink(`tel:${phoneNumber}`, 'Calling is not available on this device.');
+  };
+
+  const emailHotel = (email, hotelName) => {
+    if (!email) {
+      Alert.alert('No email address', 'This hotel does not have an email address listed.');
+      return;
+    }
+
+    const subject = encodeURIComponent(`Via Travels itinerary inquiry - ${hotelName}`);
+    openExternalLink(
+      `mailto:${email}?subject=${subject}`,
+      'Email is not available on this device.'
+    );
+  };
+
+  const openHotelVideo = (video) => {
+    if (!video?.videoUrl) {
+      Alert.alert('Video unavailable', 'This video does not have a playable link.');
+      return;
+    }
+
+    openExternalLink(video.videoUrl, 'This video could not be opened.');
+  };
+
+  const openHotelProfile = (hotelId) => {
+    if (!hotelId) return;
+    setCurrentID?.(hotelId);
+    navigation.navigate('Hotel Profile');
   };
 
   // ── Render itinerary result ──────────────────────────────────────────────
@@ -233,6 +295,14 @@ export default function ItineraryScreen({ navigation }) {
           style={styles.resultScroll}
           contentContainerStyle={styles.resultContent}
           showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              tintColor="#1995AD"
+              colors={["#1995AD"]}
+            />
+          }
         >
           <View style={styles.resultHero}>
             <View style={styles.resultHeroTop}>
@@ -282,6 +352,33 @@ export default function ItineraryScreen({ navigation }) {
             </View>
             <ItineraryText text={itinerary} />
           </View>
+
+          {itineraryHotels.length > 0 && (
+            <View style={styles.hotelSection}>
+              <View style={styles.hotelSectionHeader}>
+                <View>
+                  <Text style={styles.hotelSectionTitle}>Recommended Stays</Text>
+                  <Text style={styles.hotelSectionSub}>
+                    Hotels from your itinerary that are available in Via Travels
+                  </Text>
+                </View>
+                <View style={styles.hotelCountPill}>
+                  <Text style={styles.hotelCountText}>{itineraryHotels.length}</Text>
+                </View>
+              </View>
+
+              {itineraryHotels.map((hotel) => (
+                <ItineraryHotelCard
+                  key={hotel.id}
+                  hotel={hotel}
+                  onCall={() => callHotel(hotel.businessContactMobile || hotel.businessMobile)}
+                  onEmail={() => emailHotel(hotel.businessEmail, hotel.name)}
+                  onOpenProfile={() => openHotelProfile(hotel.id)}
+                  onOpenVideo={openHotelVideo}
+                />
+              ))}
+            </View>
+          )}
         </ScrollView>
       </SafeAreaView>
     );
@@ -291,7 +388,17 @@ export default function ItineraryScreen({ navigation }) {
   return (
     <SafeAreaView style={styles.safe}>
       <StatusBar barStyle="dark-content" backgroundColor="#fff" />
-      <ScrollView contentContainerStyle={styles.formContainer}>
+      <ScrollView
+        contentContainerStyle={styles.formContainer}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor="#1995AD"
+            colors={["#1995AD"]}
+          />
+        }
+      >
         {/* Header */}
         <View style={styles.plannerHero}>
           <View style={styles.plannerHeroTop}>
@@ -448,6 +555,124 @@ export default function ItineraryScreen({ navigation }) {
 }
 
 // ── Small helper components ──────────────────────────────────────────────────
+
+const ItineraryHotelCard = ({ hotel, onCall, onEmail, onOpenProfile, onOpenVideo }) => {
+  const photoMedia = (hotel.media || []).filter((media) => media.mediaType === 'photo');
+  const primaryImage = photoMedia[0]?.url || hotel.media?.[0]?.url;
+  const phoneNumber = hotel.businessContactMobile || hotel.businessMobile;
+  const email = hotel.businessEmail;
+
+  return (
+    <View style={styles.hotelCard}>
+      <TouchableOpacity activeOpacity={0.9} onPress={onOpenProfile}>
+        <View style={styles.hotelImageWrap}>
+          {primaryImage ? (
+            <Image source={{ uri: primaryImage }} style={styles.hotelImage} />
+          ) : (
+            <View style={styles.hotelImageFallback}>
+              <MaterialCommunityIcons name="office-building-marker-outline" size={34} color="#1995AD" />
+            </View>
+          )}
+          <View style={styles.hotelImageOverlay}>
+            <Text style={styles.hotelImageText}>Open hotel</Text>
+            <Ionicons name="chevron-forward" size={16} color="#FFFFFF" />
+          </View>
+        </View>
+      </TouchableOpacity>
+
+      <View style={styles.hotelCardBody}>
+        <View style={styles.hotelTitleRow}>
+          <View style={styles.hotelTitleWrap}>
+            <Text style={styles.hotelName} numberOfLines={2}>{hotel.name}</Text>
+            <Text style={styles.hotelLocation} numberOfLines={1}>
+              {[hotel.city, hotel.country].filter(Boolean).join(', ')}
+            </Text>
+          </View>
+          <View style={styles.hotelRatingPill}>
+            <Ionicons name="star" size={13} color="#F9A825" />
+            <Text style={styles.hotelRatingText}>{hotel.starRating}</Text>
+          </View>
+        </View>
+
+        {!!hotel.shortDescription && (
+          <Text style={styles.hotelDescription} numberOfLines={3}>
+            {hotel.shortDescription}
+          </Text>
+        )}
+
+        {photoMedia.length > 1 && (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.hotelMediaStrip}
+          >
+            {photoMedia.slice(0, 6).map((media) => (
+              <Image key={media.id} source={{ uri: media.url }} style={styles.hotelMediaThumb} />
+            ))}
+          </ScrollView>
+        )}
+
+        {hotel.videos?.length > 0 && (
+          <View style={styles.hotelVideosBlock}>
+            <Text style={styles.hotelSubTitle}>Videos</Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.hotelVideoStrip}
+            >
+              {hotel.videos.slice(0, 4).map((video) => (
+                <TouchableOpacity
+                  key={video.id}
+                  style={styles.hotelVideoCard}
+                  activeOpacity={0.88}
+                  onPress={() => onOpenVideo(video)}
+                >
+                  {video.thumbnailUrl ? (
+                    <Image source={{ uri: video.thumbnailUrl }} style={styles.hotelVideoThumb} />
+                  ) : (
+                    <View style={styles.hotelVideoFallback}>
+                      <Ionicons name="videocam-outline" size={24} color="#1995AD" />
+                    </View>
+                  )}
+                  <View style={styles.hotelVideoOverlay}>
+                    <Ionicons name="play-circle" size={24} color="#FFFFFF" />
+                  </View>
+                  <Text style={styles.hotelVideoTitle} numberOfLines={2}>
+                    {video.title || 'Hotel video'}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </View>
+        )}
+
+        <View style={styles.hotelContactRow}>
+          <TouchableOpacity
+            style={[styles.hotelContactButton, !phoneNumber && styles.hotelContactButtonDisabled]}
+            onPress={onCall}
+            disabled={!phoneNumber}
+          >
+            <Ionicons name="call-outline" size={17} color={phoneNumber ? "#FFFFFF" : "#8A989C"} />
+            <Text style={[styles.hotelContactText, !phoneNumber && styles.hotelContactTextDisabled]}>
+              Call
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.hotelContactButtonSecondary, !email && styles.hotelContactButtonDisabled]}
+            onPress={onEmail}
+            disabled={!email}
+          >
+            <Ionicons name="mail-outline" size={17} color={email ? "#1995AD" : "#8A989C"} />
+            <Text style={[styles.hotelContactTextSecondary, !email && styles.hotelContactTextDisabled]}>
+              Email
+            </Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    </View>
+  );
+};
 
 const FormSection = ({ icon, title, meta, children }) => (
   <View style={styles.formSection}>
@@ -905,6 +1130,166 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
   },
   savedBadgeText: { color: '#137F91', fontSize: 11, fontWeight: '800' },
+  hotelSection: {
+    marginTop: 14,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 8,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: '#E8EEF0',
+  },
+  hotelSectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 12,
+    marginBottom: 12,
+  },
+  hotelSectionTitle: { color: '#182527', fontSize: 16, fontWeight: '900' },
+  hotelSectionSub: { color: '#7C8B8F', fontSize: 12, lineHeight: 17, marginTop: 3 },
+  hotelCountPill: {
+    minWidth: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: '#E8F7FA',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#B9E3EA',
+  },
+  hotelCountText: { color: '#137F91', fontSize: 12, fontWeight: '900' },
+  hotelCard: {
+    borderWidth: 1,
+    borderColor: '#E8EEF0',
+    borderRadius: 8,
+    overflow: 'hidden',
+    marginTop: 12,
+    backgroundColor: '#FFFFFF',
+  },
+  hotelImageWrap: {
+    height: 174,
+    backgroundColor: '#F4FAFB',
+    position: 'relative',
+  },
+  hotelImage: {
+    width: '100%',
+    height: '100%',
+  },
+  hotelImageFallback: {
+    width: '100%',
+    height: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  hotelImageOverlay: {
+    position: 'absolute',
+    right: 10,
+    bottom: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: 'rgba(16, 42, 48, 0.74)',
+    borderRadius: 16,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  hotelImageText: { color: '#FFFFFF', fontSize: 11, fontWeight: '900' },
+  hotelCardBody: { padding: 12 },
+  hotelTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  hotelTitleWrap: { flex: 1 },
+  hotelName: { color: '#102A30', fontSize: 16, fontWeight: '900', lineHeight: 21 },
+  hotelLocation: { color: '#66777B', fontSize: 12, fontWeight: '700', marginTop: 3 },
+  hotelRatingPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    borderRadius: 14,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    backgroundColor: '#FFF8E1',
+  },
+  hotelRatingText: { color: '#7A5B00', fontSize: 11, fontWeight: '900' },
+  hotelDescription: { color: '#536569', fontSize: 13, lineHeight: 19, marginTop: 9 },
+  hotelMediaStrip: { gap: 8, paddingTop: 11 },
+  hotelMediaThumb: {
+    width: 72,
+    height: 58,
+    borderRadius: 8,
+    backgroundColor: '#E8EEF0',
+  },
+  hotelVideosBlock: { marginTop: 12 },
+  hotelSubTitle: { color: '#22383D', fontSize: 13, fontWeight: '900', marginBottom: 8 },
+  hotelVideoStrip: { gap: 10 },
+  hotelVideoCard: {
+    width: 118,
+    borderRadius: 8,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: '#E8EEF0',
+    backgroundColor: '#F9FBFB',
+  },
+  hotelVideoThumb: {
+    width: '100%',
+    height: 76,
+    backgroundColor: '#E8EEF0',
+  },
+  hotelVideoFallback: {
+    width: '100%',
+    height: 76,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#E8F7FA',
+  },
+  hotelVideoOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 76,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(16, 42, 48, 0.26)',
+  },
+  hotelVideoTitle: { color: '#22383D', fontSize: 11, fontWeight: '800', lineHeight: 15, padding: 8 },
+  hotelContactRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 12,
+  },
+  hotelContactButton: {
+    flex: 1,
+    minHeight: 42,
+    borderRadius: 8,
+    backgroundColor: '#1995AD',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+  },
+  hotelContactButtonSecondary: {
+    flex: 1,
+    minHeight: 42,
+    borderRadius: 8,
+    backgroundColor: '#E8F7FA',
+    borderWidth: 1,
+    borderColor: '#B9E3EA',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+  },
+  hotelContactButtonDisabled: {
+    backgroundColor: '#EEF3F4',
+    borderColor: '#DDE8EA',
+  },
+  hotelContactText: { color: '#FFFFFF', fontSize: 13, fontWeight: '900' },
+  hotelContactTextSecondary: { color: '#137F91', fontSize: 13, fontWeight: '900' },
+  hotelContactTextDisabled: { color: '#8A989C' },
 
   // Itinerary text styles
   itineraryTextWrap: { paddingTop: 4 },

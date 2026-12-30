@@ -1,6 +1,7 @@
 import { HttpStatusCodes, SECRETS } from '../utils/helpers';
 import { DataResponse, IFlutterPaymentDataResponse } from './../utils/types';
 import axios from 'axios';
+import crypto from 'crypto';
 
 // Flutterwave will be initialized lazily when needed
 console.log('🔧 Flutterwave Configuration:');
@@ -16,15 +17,34 @@ export interface IFlutterwavePaymentUserDetails {
   phone_number: number | string;
   customizationsTitle: string;
   customizationsDescription: string;
+  /**
+   * Reference to bill against. Supplied by the booking flow so the booking row
+   * exists — and is findable by the webhook — before the guest can pay. Only
+   * generated here when a caller has no booking to tie the payment to.
+   */
+  tx_ref?: string;
 }
 
-const generateTxRef = (): string => {
-  return `rwpay_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+export const generateTxRef = (): string => {
+  return `rwpay_${Date.now()}_${crypto.randomBytes(6).toString('hex')}`;
+};
+
+/**
+ * Commission Via retains from a booking, expressed for Flutterwave's split.
+ * `transaction_charge` is the platform's cut of the charge; the remainder
+ * settles to the hotel's subaccount.
+ */
+export type PaymentSplit = {
+  subAccountId: string;
+  /** Absolute platform commission in the transaction currency. */
+  commissionAmount?: number;
 };
 
 class FlutterWavePaymentRepository {
   async Payment(
-    userDetails: IFlutterwavePaymentUserDetails, subAccountId?: string
+    userDetails: IFlutterwavePaymentUserDetails,
+    subAccountId?: string,
+    split?: PaymentSplit,
   ): Promise<DataResponse | undefined> {
     try {
       const {
@@ -35,6 +55,7 @@ class FlutterWavePaymentRepository {
         name,
         customizationsTitle,
         customizationsDescription,
+        redirect_url,
       } = userDetails;
 
       // Validation
@@ -52,23 +73,25 @@ class FlutterWavePaymentRepository {
         };
       }
 
-      const tx_ref = generateTxRef();
+      // Reuse the booking's reference when given one, so the webhook can always
+      // resolve a payment back to the booking that created it.
+      const tx_ref = userDetails.tx_ref || generateTxRef();
 
       // Build payload - only include subaccounts if subAccountId is provided
       const payload: any = {
         tx_ref,
         amount: parseFloat(String(amount)),
         currency,
-        redirect_url: 'https://nestly.com/payment/callback',
+        redirect_url: redirect_url || SECRETS.PAYMENT_REDIRECT_URL,
         customer: {
           email,
           phonenumber: phone_number || '250000000000',
           name,
         },
         customizations: {
-          title: customizationsTitle || 'Nestly Hotel Booking',
+          title: customizationsTitle || 'Via Travels Booking',
           description: customizationsDescription || 'Hotel room booking payment',
-          logo: 'https://nestly.com/logo.png'
+          logo: SECRETS.BRAND_LOGO_URL,
         },
         configurations: {
           session_duration: 30,
@@ -76,14 +99,23 @@ class FlutterWavePaymentRepository {
         },
       };
 
-      // Only add subaccounts if provided
-      if (subAccountId) {
+      // Split the settlement so the hotel is paid directly and Via retains only
+      // its commission. The rate used to be hardcoded at 5%; it now comes from
+      // the pricing engine, which reads each hotel's negotiated rate.
+      const effectiveSubAccount = split?.subAccountId || subAccountId;
+      if (effectiveSubAccount) {
         payload.subaccounts = [
-          {
-            id: subAccountId,
-            transaction_charge_type: 'percentage',
-            transaction_charge: 0.05,
-          },
+          split?.commissionAmount !== undefined
+            ? {
+                id: effectiveSubAccount,
+                transaction_charge_type: 'flat',
+                transaction_charge: split.commissionAmount,
+              }
+            : {
+                id: effectiveSubAccount,
+                transaction_charge_type: 'percentage',
+                transaction_charge: 0.05,
+              },
         ];
       }
 
@@ -185,7 +217,7 @@ class FlutterWavePaymentRepository {
 
       console.log(`   Verification Status: ${status}`);
 
-      if (status === 'success') {
+      if (status === 'success' && data?.status === 'successful') {
         console.log('✅ Payment verified successfully!');
         console.log(`   Amount: ${data.amount} ${data.currency}`);
         console.log(`   Payment Status: ${data.status}`);
@@ -197,12 +229,15 @@ class FlutterWavePaymentRepository {
           data: data
         };
       } else {
-        console.error('❌ Payment verification failed');
+        console.error('❌ Payment verification failed or payment is not successful');
+        console.error(`   Payment Status: ${data?.status || 'unknown'}`);
         console.error('============ PAYMENT VERIFICATION END ============\n');
 
         return {
           status: HttpStatusCodes.BAD_REQUEST,
-          message: 'Payment verification failed',
+          message: data?.status
+            ? `Payment is ${data.status}`
+            : 'Payment verification failed',
           data: response.data
         };
       }

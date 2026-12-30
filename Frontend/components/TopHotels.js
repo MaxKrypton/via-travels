@@ -5,28 +5,26 @@ import { tops } from "../data/topHotel";
 import AuthContext from "../context/AuthContext";
 
 const TopHotels = () => {
-  const {hotelData} = useContext(AuthContext)
-  const [top5, setTop5] = useState()
+  const { hotelData } = useContext(AuthContext);
+  const [top5, setTop5] = useState();
   const flatListRef = useRef(null);
-
-
 
   useEffect(() => {
     let currentIndex = 0;
-    
+
     const autoScroll = () => {
       if (currentIndex === tops.length - 1) {
         currentIndex = 0;
-       
+
         flatListRef.current?.scrollToOffset({
           offset: 0,
-          animated: false
+          animated: false,
         });
       } else {
         currentIndex += 1;
         flatListRef.current?.scrollToIndex({
           index: currentIndex,
-          animated: true
+          animated: true,
         });
       }
     };
@@ -36,30 +34,30 @@ const TopHotels = () => {
   }, []);
 
   return (
-    <FlatList 
+    <FlatList
       ref={flatListRef}
       data={tops}
       horizontal={true}
       showsHorizontalScrollIndicator={false}
       pagingEnabled
-      style={{width:"100%", height:130, gap: 10}}
+      style={{ width: "100%", height: 130, gap: 10 }}
       onScrollToIndexFailed={(info) => {
-        const wait = new Promise(resolve => setTimeout(resolve, 500));
+        const wait = new Promise((resolve) => setTimeout(resolve, 500));
         wait.then(() => {
-          flatListRef.current?.scrollToIndex({ 
-            index: info.index, 
-            animated: true 
+          flatListRef.current?.scrollToIndex({
+            index: info.index,
+            animated: true,
           });
         });
       }}
-      renderItem={({item}) => (
+      renderItem={({ item }) => (
         <View
           style={{
             marginLeft: 13,
             marginRight: 10,
             borderRadius: 10,
             marginTop: 20,
-            width: 350
+            width: 350,
           }}
         >
           <LinearGradient

@@ -3,6 +3,7 @@ import { Request, Response, Router } from "express";
 import { hotelMediaService } from "../services/Hotel.media";
 import { MulterRequest, upload } from "../utils/config/multer";
 import { authMiddleware } from "../middleware/authMiddleware";
+import { hotelAuthMiddleware } from "../middleware/hotelAuthMiddleware";
 import contentAwareImageMiddleware from "../middleware/contentAwareImageMiddleware";
 import { rolesAndPermissions } from "../middleware/RolesAndPermissions";
 
@@ -18,12 +19,12 @@ HotelMediaRoute.post('/upload/:hotelId', upload.single('media'), contentAwareIma
   maxWidth: 1200,
   maxHeight: 1200,
   quality: 85
-}), authMiddleware, rolesAndPermissions.customerNotPermitted, (req: Request, res: Response) => {
+}), hotelAuthMiddleware, rolesAndPermissions.customerNotPermitted, (req: Request, res: Response) => {
   return hotelMediaService.uploadMedia(req as MulterRequest, res);
 });
 
 // Update media details
-HotelMediaRoute.patch('/update/:mediaId', authMiddleware, rolesAndPermissions.customerNotPermitted, contentAwareImageMiddleware({
+HotelMediaRoute.patch('/update/:mediaId', hotelAuthMiddleware, rolesAndPermissions.customerNotPermitted, contentAwareImageMiddleware({
   maxWidth: 1200,
   maxHeight: 1200,
   quality: 85
@@ -32,6 +33,6 @@ HotelMediaRoute.patch('/update/:mediaId', authMiddleware, rolesAndPermissions.cu
 });
 
 // Delete media
-HotelMediaRoute.delete('/delete/:mediaId', authMiddleware, rolesAndPermissions.customerNotPermitted, (req: Request, res: Response) => {
+HotelMediaRoute.delete('/delete/:mediaId', hotelAuthMiddleware, rolesAndPermissions.customerNotPermitted, (req: Request, res: Response) => {
   return hotelMediaService.deleteMedia(req, res);
 });

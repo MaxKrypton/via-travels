@@ -14,35 +14,43 @@ import React, { useContext, useEffect, useState } from "react";
 import Entypo from "@expo/vector-icons/Entypo";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import AuthContext from "../context/AuthContext";
-import axios from "axios";
 import RoomItem from "../components/RoomItem";
 import { useCurrency } from "../context/CurrencyContext";
+import apiService from "../services/api";
 
 const BookingScreen = ({ navigation, route }) => {
-  const { currentID, ip, authToken, isAuthenticated } = useContext(AuthContext);
+  const { currentID, authToken, isAuthenticated } = useContext(AuthContext);
   const { formatPrice } = useCurrency();
   const hotelId = currentID;
-  
+
   const [adults, setAdults] = useState(1);
   const [children, setChildren] = useState(0);
   const [checkInDate, setCheckInDate] = useState(new Date());
   const [checkOutDate, setCheckOutDate] = useState(
-    new Date(Date.now() + 86400000)
+    new Date(Date.now() + 86400000),
   );
   const [roomInfo, setRoomInfo] = useState([]);
   const [roomPrices, setRoomPrices] = useState({});
   const [totalPrice, setTotalPrice] = useState(0);
-  const [serviceFee] = useState(10);
   const [hotelName, setHotelName] = useState("");
   const [loading, setLoading] = useState(false);
   const [isLoadingRooms, setIsLoadingRooms] = useState(true);
+  const [serverQuote, setServerQuote] = useState(null);
+  const [quoteLoading, setQuoteLoading] = useState(false);
+  const [quoteError, setQuoteError] = useState("");
 
   useEffect(() => {
     fetchHotelAndRoomInfo();
 
     // Restore booking state if returning from login
     if (route.params?.bookingData) {
-      const { adults: savedAdults, children: savedChildren, checkInDate: savedCheckIn, checkOutDate: savedCheckOut, roomPrices: savedRoomPrices } = route.params.bookingData;
+      const {
+        adults: savedAdults,
+        children: savedChildren,
+        checkInDate: savedCheckIn,
+        checkOutDate: savedCheckOut,
+        roomPrices: savedRoomPrices,
+      } = route.params.bookingData;
 
       if (savedAdults) setAdults(savedAdults);
       if (savedChildren) setChildren(savedChildren);
@@ -54,23 +62,26 @@ const BookingScreen = ({ navigation, route }) => {
 
   const fetchHotelAndRoomInfo = async () => {
     if (!hotelId) {
-      Alert.alert("Error", "Hotel information is missing. Please select a hotel first.");
+      Alert.alert(
+        "Error",
+        "Hotel information is missing. Please select a hotel first.",
+      );
       navigation.goBack();
       return;
     }
 
     setIsLoadingRooms(true);
     try {
-      const hotelResponse = await axios.get(`http://${ip}:8000/api/v1/hotels/profile/${hotelId}`);
+      const hotelResponse = await apiService.hotels.getById(hotelId);
       if (hotelResponse.data && hotelResponse.data.data) {
         setHotelName(hotelResponse.data.data.name);
       }
 
-      const roomsResponse = await axios.get(`http://${ip}:8000/api/v1/hotels/rooms/${hotelId}`);
-      
+      const roomsResponse = await apiService.rooms.getByHotelId(hotelId);
+
       if (roomsResponse.data && roomsResponse.data.data) {
         const roomsData = roomsResponse.data.data;
-        
+
         const formattedRooms = roomsData.map((room) => ({
           id: room.id,
           type: room.type,
@@ -82,14 +93,17 @@ const BookingScreen = ({ navigation, route }) => {
           available_inventory: room.available_inventory || room.total_inventory,
           roomFee: room.roomFee || "50000",
           serviceFee: room.serviceFee || "5000",
-          currency: room.currency || "RWF"
+          currency: room.currency || "RWF",
         }));
-        
+
         setRoomInfo(formattedRooms);
       }
     } catch (error) {
       console.error("Error fetching hotel/room info:", error);
-      Alert.alert("Error", "Failed to load room information. Please try again.");
+      Alert.alert(
+        "Error",
+        "Failed to load room information. Please try again.",
+      );
     } finally {
       setIsLoadingRooms(false);
     }
@@ -112,7 +126,7 @@ const BookingScreen = ({ navigation, route }) => {
     }
   };
 
-  const updateRoomPrice = (roomId, count, pricePerRoom, currency = 'RWF') => {
+  const updateRoomPrice = (roomId, count, pricePerRoom, currency = "RWF") => {
     setRoomPrices((prev) => {
       const updatedPrices = {
         ...prev,
@@ -120,7 +134,7 @@ const BookingScreen = ({ navigation, route }) => {
           count: count,
           pricePerRoom: pricePerRoom,
           totalPrice: pricePerRoom * count,
-          roomType: roomInfo.find(r => r.id === roomId)?.type || 'Unknown',
+          roomType: roomInfo.find((r) => r.id === roomId)?.type || "Unknown",
           currency,
         },
       };
@@ -131,20 +145,31 @@ const BookingScreen = ({ navigation, route }) => {
   useEffect(() => {
     const total = Object.values(roomPrices).reduce(
       (sum, room) => sum + (room.totalPrice || 0),
-      0
+      0,
     );
     setTotalPrice(total);
   }, [roomPrices]);
 
-  const grandTotal = totalPrice + serviceFee;
   const selectedRoomCurrencies = Object.values(roomPrices)
     .filter((room) => room.count > 0)
     .map((room) => room.currency)
     .filter(Boolean);
-  const bookingCurrency = selectedRoomCurrencies[0] || roomInfo?.[0]?.currency || "RWF";
+  const bookingCurrency =
+    selectedRoomCurrencies[0] || roomInfo?.[0]?.currency || "RWF";
+  const displayCurrency = serverQuote?.currency || bookingCurrency;
   const numberOfNights = Math.ceil(
-    (checkOutDate - checkInDate) / (1000 * 60 * 60 * 24)
+    (checkOutDate - checkInDate) / (1000 * 60 * 60 * 24),
   );
+  const grandTotal = serverQuote?.total ?? totalPrice;
+
+  const buildRoomTypes = () =>
+    Object.entries(roomPrices)
+      .filter(([_, data]) => data.count > 0)
+      .map(([roomId, data]) => ({
+        roomtypeId: roomId,
+        num_rooms: data.count,
+        num_guests: Math.ceil(adults / data.count),
+      }));
 
   const validateBooking = () => {
     if (totalPrice === 0) {
@@ -168,14 +193,14 @@ const BookingScreen = ({ navigation, route }) => {
         [
           {
             text: "Cancel",
-            style: "cancel"
+            style: "cancel",
           },
           {
             text: "Login",
             onPress: () => {
               // Save booking state to return here after login
-              navigation.navigate('SignIn', {
-                returnTo: 'Booking',
+              navigation.navigate("SignIn", {
+                returnTo: "Booking",
                 returnParams: {
                   hotelId: hotelId,
                   bookingData: {
@@ -183,19 +208,73 @@ const BookingScreen = ({ navigation, route }) => {
                     children,
                     checkInDate: checkInDate.toISOString(),
                     checkOutDate: checkOutDate.toISOString(),
-                    roomPrices
-                  }
-                }
+                    roomPrices,
+                  },
+                },
               });
-            }
-          }
-        ]
+            },
+          },
+        ],
       );
       return false;
     }
 
     return true;
   };
+
+  useEffect(() => {
+    const roomTypes = buildRoomTypes();
+
+    if (!authToken || roomTypes.length === 0 || checkInDate >= checkOutDate) {
+      setServerQuote(null);
+      setQuoteError("");
+      return;
+    }
+
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        setQuoteLoading(true);
+        setQuoteError("");
+        apiService.setAuthToken(authToken);
+        const response = await apiService.bookings.quote(hotelId, {
+          check_in_date: checkInDate.toISOString().split("T")[0],
+          check_out_date: checkOutDate.toISOString().split("T")[0],
+          roomTypes,
+          currency: bookingCurrency,
+        });
+
+        if (!cancelled) {
+          setServerQuote(response.data?.data?.quote || null);
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setServerQuote(null);
+          setQuoteError(
+            error.response?.data?.message ||
+              "Live quote unavailable. Final price will be checked before payment.",
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setQuoteLoading(false);
+        }
+      }
+    }, 450);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [
+    roomPrices,
+    checkInDate,
+    checkOutDate,
+    adults,
+    authToken,
+    hotelId,
+    bookingCurrency,
+  ]);
 
   const createBooking = async () => {
     if (!validateBooking()) return;
@@ -204,39 +283,36 @@ const BookingScreen = ({ navigation, route }) => {
 
     try {
       // Prepare room types data for backend
-      const roomTypes = Object.entries(roomPrices)
-        .filter(([_, data]) => data.count > 0)
-        .map(([roomId, data]) => ({
-          roomtypeId: roomId,
-          num_rooms: data.count,
-          num_guests: Math.ceil(adults / data.count), // Distribute guests across rooms
-        }));
+      const roomTypes = buildRoomTypes();
 
       const bookingPayload = {
-        check_in_date: checkInDate.toISOString().split('T')[0],
-        check_out_date: checkOutDate.toISOString().split('T')[0],
+        check_in_date: checkInDate.toISOString().split("T")[0],
+        check_out_date: checkOutDate.toISOString().split("T")[0],
         roomTypes: roomTypes,
-        total_price: grandTotal,
+        currency: bookingCurrency,
       };
 
-      console.log('Creating booking with payload:', JSON.stringify(bookingPayload, null, 2));
-
-      const response = await axios.post(
-        `http://${ip}:8000/api/v1/hotels/booking/create/${hotelId}`,
-        bookingPayload,
-        {
-          headers: {
-            'Authorization': `Bearer ${authToken}`,
-            'Content-Type': 'application/json'
-          }
-        }
+      console.log(
+        "Creating booking with payload:",
+        JSON.stringify(bookingPayload, null, 2),
       );
 
-      console.log('Booking response:', response.data);
+      apiService.setAuthToken(authToken);
+      const response = await apiService.bookings.create(
+        hotelId,
+        bookingPayload,
+      );
+
+      console.log("Booking response:", response.data);
 
       if (response.data.status === 201 && response.data.data) {
-        const { booking, checkout_url } = response.data.data;
-        
+        const { booking, booking_id, checkout_url, quote, tx_ref } =
+          response.data.data;
+        const confirmedTotal =
+          quote?.total ?? booking?.total_price ?? grandTotal;
+        const confirmedCurrency =
+          quote?.currency || booking?.currency || bookingCurrency;
+
         // Prepare booking data for payment screen
         const selectedRooms = Object.entries(roomPrices)
           .filter(([_, data]) => data.count > 0)
@@ -246,11 +322,11 @@ const BookingScreen = ({ navigation, route }) => {
             count: data.count,
             pricePerRoom: data.pricePerRoom,
             totalPrice: data.totalPrice,
-            currency: data.currency || bookingCurrency,
+            currency: data.currency || confirmedCurrency,
           }));
 
         const bookingData = {
-          booking_id: booking.id,
+          booking_id: booking?.id || booking_id,
           hotel_id: hotelId,
           hotel_name: hotelName,
           check_in: checkInDate.toLocaleDateString(),
@@ -259,25 +335,30 @@ const BookingScreen = ({ navigation, route }) => {
           children: children,
           rooms: selectedRooms,
           nights: numberOfNights,
-          currency: bookingCurrency,
+          currency: confirmedCurrency,
           checkout_url: checkout_url,
-          tx_ref: booking.tx_ref,
+          tx_ref: booking?.tx_ref || tx_ref,
+          quote,
         };
 
         // Navigate to payment screen
         navigation.navigate("Payment", {
-          bookingId: booking.id,
-          grandTotal: grandTotal,
+          bookingId: booking?.id || booking_id,
+          grandTotal: confirmedTotal,
           bookingData: bookingData,
         });
       } else {
-        Alert.alert('Booking Failed', response.data.message || 'Failed to create booking');
+        Alert.alert(
+          "Booking Failed",
+          response.data.message || "Failed to create booking",
+        );
       }
     } catch (error) {
-      console.error('Booking creation error:', error);
+      console.error("Booking creation error:", error);
       Alert.alert(
-        'Booking Failed',
-        error.response?.data?.message || 'An error occurred while creating your booking. Please try again.'
+        "Booking Failed",
+        error.response?.data?.message ||
+          "An error occurred while creating your booking. Please try again.",
       );
     } finally {
       setLoading(false);
@@ -306,7 +387,7 @@ const BookingScreen = ({ navigation, route }) => {
         {/* Date Selection */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Select Dates</Text>
-          
+
           <View style={styles.dateContainer}>
             <View style={styles.dateBox}>
               <Text style={styles.dateLabel}>Check-in</Text>
@@ -358,7 +439,7 @@ const BookingScreen = ({ navigation, route }) => {
         {/* Guest Details */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Guests</Text>
-          
+
           <View style={styles.guestRow}>
             <Text style={styles.guestLabel}>Adults</Text>
             <View style={styles.counterContainer}>
@@ -401,34 +482,62 @@ const BookingScreen = ({ navigation, route }) => {
         {/* Price Details */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Price Details</Text>
-          
+
           <View style={styles.priceRow}>
             <Text style={styles.priceLabel}>Room Fee</Text>
             <Text style={styles.priceValue}>
-              {formatPrice(totalPrice, bookingCurrency)}
+              {formatPrice(
+                serverQuote?.subtotal ?? totalPrice,
+                displayCurrency,
+              )}
             </Text>
           </View>
 
-          <View style={styles.priceRow}>
-            <Text style={styles.priceLabel}>Service Fee</Text>
-            <Text style={styles.priceValue}>
-              {formatPrice(serviceFee, bookingCurrency)}
+          {serverQuote && (
+            <>
+              <View style={styles.priceRow}>
+                <Text style={styles.priceLabel}>Service Fee</Text>
+                <Text style={styles.priceValue}>
+                  {formatPrice(serverQuote.service_fee || 0, displayCurrency)}
+                </Text>
+              </View>
+
+              <View style={styles.priceRow}>
+                <Text style={styles.priceLabel}>Taxes</Text>
+                <Text style={styles.priceValue}>
+                  {formatPrice(serverQuote.tax || 0, displayCurrency)}
+                </Text>
+              </View>
+            </>
+          )}
+
+          {quoteLoading && (
+            <Text style={styles.quoteHint}>
+              Checking live price and availability...
             </Text>
-          </View>
+          )}
+          {!!quoteError && (
+            <Text style={styles.quoteWarning}>{quoteError}</Text>
+          )}
 
           <View style={styles.divider} />
 
           <View style={styles.priceRow}>
-            <Text style={styles.totalLabel}>Total Price</Text>
+            <Text style={styles.totalLabel}>
+              {serverQuote ? "Total Price" : "Estimated Total"}
+            </Text>
             <Text style={styles.totalValue}>
-              {formatPrice(grandTotal, bookingCurrency)}
+              {formatPrice(grandTotal, displayCurrency)}
             </Text>
           </View>
         </View>
 
         {/* Confirm Button */}
-        <TouchableOpacity 
-          style={[styles.confirmButton, loading && styles.confirmButtonDisabled]} 
+        <TouchableOpacity
+          style={[
+            styles.confirmButton,
+            loading && styles.confirmButtonDisabled,
+          ]}
           onPress={createBooking}
           disabled={loading}
         >
@@ -550,6 +659,19 @@ const styles = StyleSheet.create({
     color: "#000",
     fontWeight: "500",
   },
+  quoteHint: {
+    color: "#1995AD",
+    fontSize: 13,
+    marginTop: 4,
+    marginBottom: 8,
+  },
+  quoteWarning: {
+    color: "#D97706",
+    fontSize: 13,
+    lineHeight: 18,
+    marginTop: 4,
+    marginBottom: 8,
+  },
   divider: {
     height: 1,
     backgroundColor: "#E0E0E0",
@@ -580,6 +702,6 @@ const styles = StyleSheet.create({
   confirmButtonText: {
     fontSize: 18,
     fontWeight: "bold",
-    color: "#fff",
+    color: "white",
   },
 });

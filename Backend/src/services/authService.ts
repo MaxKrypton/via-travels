@@ -182,7 +182,21 @@ export class AuthenticationService {
   async login(req: Request, res: Response): Promise<Response> {
     const loginData: loginDataType = req.body;
     try {
-      const user = await this.repository.findUserByEmail(loginData.email);
+      const userId = loginData.user_id || loginData.id;
+      const email = loginData.email?.trim().toLowerCase();
+
+      if (!loginData.password || (!userId && !email)) {
+        return res.status(HttpStatusCodes.BAD_REQUEST).json({
+          success: false,
+          status: HttpStatusCodes.BAD_REQUEST,
+          message: 'User ID or email and password are required',
+        });
+      }
+
+      const user = userId
+        ? await this.repository.findUserByIdForAuth(userId)
+        : await this.repository.findUserByEmail(email as string);
+
       if (!user) {
         return res.status(HttpStatusCodes.UNAUTHORIZED).json({
           success: false,
@@ -210,7 +224,7 @@ export class AuthenticationService {
       }
 
       // Generate token
-      const token = await this.repository.generateToken(loginData.email);
+      const token = await this.repository.generateToken(user.email);
       await res.cookie("access_token", token, {
         httpOnly: true,
         maxAge: 3600000 * 24 * 7
@@ -228,7 +242,8 @@ export class AuthenticationService {
             username: user.username,
             email: user.email,
             email_verified: user.email_verified,
-            auth_provider: user.auth_provider
+            auth_provider: user.auth_provider,
+            role: user.role
           }
         }
       });
@@ -298,35 +313,57 @@ export class AuthenticationService {
 
   // Update Password
   async updatePassword(req: Request, res: Response): Promise<Response> {
-    interface updatePasswordType {
-      email: string,
-      newPassword: string,
-      confirmPassword: string
-    }
-    const data: updatePasswordType = req.body;
-    // Check if the user exists
-    const userExists = await this.repository.checkExistingUser(data.email);
-
-    if (userExists.emailValidationStatus !== HttpStatusCodes.UNAUTHORIZED) {
-      // user doesn't exist, so we tell the user to register their profile first
-      return res.status(HttpStatusCodes.UNAUTHORIZED).json({
-        message: "User doesn't exist, register first"
-      });
-    }
-    const { newPassword, confirmPassword }: updatePasswordType = req.body;
+    const email = req.user?.email;
+    const { currentPassword, newPassword, confirmPassword } = req.body as {
+      currentPassword?: string;
+      newPassword?: string;
+      confirmPassword?: string;
+    };
 
     try {
+      if (!email) {
+        return res.status(HttpStatusCodes.UNAUTHORIZED).json({
+          message: 'User not authenticated',
+        });
+      }
+
+      if (!currentPassword || !newPassword || !confirmPassword) {
+        return res.status(HttpStatusCodes.BAD_REQUEST).json({
+          message: 'Current password, new password, and confirmation are required',
+        });
+      }
+
+      if (newPassword.length < 8) {
+        return res.status(HttpStatusCodes.BAD_REQUEST).json({
+          message: 'Password must be at least 8 characters',
+        });
+      }
+
       if (newPassword !== confirmPassword) {
         return res.status(HttpStatusCodes.BAD_REQUEST).json({
           message: 'Passwords do not match',
         });
       }
 
+      const user = await this.repository.findUserByEmail(email);
+      if (!user?.password) {
+        return res.status(HttpStatusCodes.BAD_REQUEST).json({
+          message: 'Password updates are not available for this account',
+        });
+      }
+
+      const isCurrentPasswordValid = await this.repository.comparePasswords(currentPassword, user.password);
+      if (!isCurrentPasswordValid) {
+        return res.status(HttpStatusCodes.UNAUTHORIZED).json({
+          message: 'Current password is incorrect',
+        });
+      }
+
       const hashedPassword = await this.repository.hashPassword(newPassword);
-      await this.repository.updateUserPassword(data.email, hashedPassword);
+      await this.repository.updateUserPassword(email, hashedPassword);
 
       return res.status(HttpStatusCodes.OK).json({
-        message: 'Password has been reset successfully',
+        message: 'Password updated successfully',
       });
     } catch (error) {
       return res.status(HttpStatusCodes.INTERNAL_SERVER_ERROR).json(error);

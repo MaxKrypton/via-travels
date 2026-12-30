@@ -13,6 +13,9 @@ import {
   interval,
   inet,
   pgEnum,
+  index,
+  uniqueIndex,
+  primaryKey,
 } from "drizzle-orm/pg-core";
 
 // Enums
@@ -23,6 +26,21 @@ export const Roles = pgEnum('roles', ["customer","hotel-manager", "via-admin"]);
 export const mediaType = pgEnum('media_type', ['photo', 'video']);
 export const mediaTypeCategories = pgEnum('media_type_categories', ['landscape', 'portrait', 'profile', 'room', 'gallery', 'sponsored', 'virtualTours']);
 export const paymentStatus = pgEnum("payment_status", ["pending", "completed", "failed", "cancelled"]);
+
+// Lifecycle of a booking, independent of how its payment went. `payment_status`
+// answers "did the money arrive"; this answers "does the guest have a room".
+export const bookingStatus = pgEnum("booking_status", [
+  "pending_payment", // inventory is held, awaiting funds
+  "confirmed",       // paid and guaranteed
+  "cancelled",       // cancelled by guest or hotel
+  "expired",         // payment window elapsed, inventory released
+  "completed",       // checkout date passed on a confirmed booking
+]);
+
+// What a single line on a booking refers to. `room` is a hotel room-night;
+// `tourism_entry` is a permit, activity, or transfer from tourism_entries.
+// Having both on one booking is what lets an itinerary check out as one basket.
+export const bookingItemType = pgEnum("booking_item_type", ["room", "tourism_entry"]);
 
 // userTable & Profiles
 export const userTable = pgTable('user_table', {
@@ -102,6 +120,9 @@ export const hotels = pgTable('hotels', {
   payment_options: paymentOptions('payment_options').array(),
   menu_download_url: text('menu_download_url'),
   sponsored: boolean('sponsored').default(false),
+  // Commission Via retains on each booking, as a percentage of the item
+  // subtotal. Negotiated per property; falls back to DEFAULT_COMMISSION_RATE.
+  commission_rate: decimal('commission_rate', { precision: 5, scale: 2 }),
   status: hotelStatus('hotel_status').default('active').notNull(),
   // Hotel management
   management_email: varchar("management_email"),
@@ -192,20 +213,45 @@ export const priceModifiers = pgTable('price_modifiers', {
 export const bookings = pgTable('bookings', {
   id: uuid('id').defaultRandom().primaryKey(),
   user_id: uuid('user_id').references(() => userTable.id).notNull(),
-  hotel_id: uuid('hotel_id').references(() => hotels.id).notNull(),
+  // Null for itinerary baskets that contain no hotel stay (permits/activities
+  // only). Room items carry their own hotel via the room they reference.
+  hotel_id: uuid('hotel_id').references(() => hotels.id),
   check_in_date: timestamp('check_in_date').notNull(),
   check_out_date: timestamp('check_out_date').notNull(),
-  total_price: decimal('total_price', { precision: 10, scale: 2 }).notNull(),
+  // Authoritative, server-computed. Never accepted from a client.
+  total_price: decimal('total_price', { precision: 12, scale: 2 }).notNull(),
+  subtotal: decimal('subtotal', { precision: 12, scale: 2 }),
+  tax_total: decimal('tax_total', { precision: 12, scale: 2 }),
+  service_fee_total: decimal('service_fee_total', { precision: 12, scale: 2 }),
+  commission_total: decimal('commission_total', { precision: 12, scale: 2 }),
   currency: varchar('currency', { length: 3 }).default('USD').notNull(),
   tx_ref: varchar('tx_ref'),
   payment_status: paymentStatus('payment_status').default("pending").notNull(),
+  status: bookingStatus('status').default('pending_payment').notNull(),
+  // When the inventory hold lapses if payment has not landed.
+  hold_expires_at: timestamp('hold_expires_at'),
+  // Set once inventory has been returned, so release is never applied twice.
+  inventory_released_at: timestamp('inventory_released_at'),
+  confirmed_at: timestamp('confirmed_at'),
+  // Set when an itinerary was checked out as a basket.
+  itinerary_id: uuid('itinerary_id'),
   cancelled: boolean('cancelled_booking').default(false),
   cancellation_timestamp: timestamp('cancellation_timestamp'),
   cancellation_reason: text('cancellation_reason'),
   created_at: timestamp('created_at').defaultNow().notNull(),
   updated_at: timestamp('updated_at').defaultNow().notNull()
-});
+}, (table) => [
+  index('bookings_user_idx').on(table.user_id),
+  uniqueIndex('bookings_tx_ref_idx').on(table.tx_ref),
+  // Drives the expiry sweeper.
+  index('bookings_hold_expiry_idx').on(table.status, table.hold_expires_at),
+]);
 
+/**
+ * Superseded by `bookingItems`. Retained so existing rows survive the migration
+ * and can be reconciled; no new code writes here.
+ * @deprecated
+ */
 export const bookingRoomTypes = pgTable('booking_room_types', {
   id: uuid('id').defaultRandom().primaryKey(),
   booking_id: uuid('booking_id').references(() => bookings.id).notNull(),
@@ -213,6 +259,134 @@ export const bookingRoomTypes = pgTable('booking_room_types', {
   num_rooms: integer('num_rooms').notNull(),
   num_guests: integer('num_guests').notNull()
 });
+
+/**
+ * One line per thing being bought. A hotel stay is one row per room type; an
+ * itinerary basket adds rows for permits, activities and transfers alongside.
+ * Every money column is written by the server-side pricing engine.
+ */
+export const bookingItems = pgTable('booking_items', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  booking_id: uuid('booking_id').references(() => bookings.id, { onDelete: 'cascade' }).notNull(),
+  item_type: bookingItemType('item_type').notNull(),
+
+  // Exactly one of these is set, according to item_type.
+  room_id: uuid('room_id').references(() => room.id),
+  tourism_entry_id: uuid('tourism_entry_id').references(() => tourismEntries.id),
+
+  // Denormalised so a booking still reads correctly after a room is renamed or
+  // a tourism entry is repriced. A receipt must not change retroactively.
+  description: varchar('description', { length: 255 }).notNull(),
+  supplier_hotel_id: uuid('supplier_hotel_id').references(() => hotels.id),
+
+  // Nights for a room; the activity date window for a tourism entry.
+  start_date: timestamp('start_date').notNull(),
+  end_date: timestamp('end_date').notNull(),
+  quantity: integer('quantity').notNull(),   // rooms, or permits/seats
+  num_guests: integer('num_guests').notNull(),
+  units: integer('units').notNull(),         // nights for a room, else 1
+
+  unit_price: decimal('unit_price', { precision: 12, scale: 2 }).notNull(),
+  subtotal: decimal('subtotal', { precision: 12, scale: 2 }).notNull(),
+  service_fee: decimal('service_fee', { precision: 12, scale: 2 }).default('0').notNull(),
+  tax: decimal('tax', { precision: 12, scale: 2 }).default('0').notNull(),
+  discount: decimal('discount', { precision: 12, scale: 2 }).default('0').notNull(),
+  total: decimal('total', { precision: 12, scale: 2 }).notNull(),
+  // What Via retains from this line.
+  commission: decimal('commission', { precision: 12, scale: 2 }).default('0').notNull(),
+  currency: varchar('currency', { length: 3 }).notNull(),
+
+  created_at: timestamp('created_at').defaultNow().notNull(),
+}, (table) => [
+  index('booking_items_booking_idx').on(table.booking_id),
+  index('booking_items_room_idx').on(table.room_id),
+]);
+
+/**
+ * Per-room, per-night reservation counts. This is the fix for the single global
+ * `room.available_inventory` counter, which had no notion of dates: a booking
+ * for next December made a room unavailable today, and releasing inventory was
+ * not idempotent.
+ *
+ * A night is available when `units_reserved < room.total_inventory`. Rows are
+ * created lazily on first reservation; a missing row means zero reserved.
+ */
+export const roomDateInventory = pgTable('room_date_inventory', {
+  room_id: uuid('room_id').references(() => room.id, { onDelete: 'cascade' }).notNull(),
+  // The night being occupied (the check-out date itself is never occupied).
+  date: date('date').notNull(),
+  units_reserved: integer('units_reserved').default(0).notNull(),
+  updated_at: timestamp('updated_at').defaultNow().notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.room_id, table.date] }),
+  index('room_date_inventory_date_idx').on(table.date),
+]);
+
+/**
+ * Every webhook delivery and verification result, keyed so a repeated delivery
+ * is a no-op. Flutterwave retries; without this, a retry could double-confirm
+ * or double-credit.
+ */
+export const paymentEvents = pgTable('payment_events', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  // Provider's event identity. Unique — this is the idempotency guarantee.
+  event_key: varchar('event_key', { length: 255 }).notNull(),
+  provider: varchar('provider', { length: 30 }).default('flutterwave').notNull(),
+  event_type: varchar('event_type', { length: 60 }),
+  tx_ref: varchar('tx_ref', { length: 255 }),
+  booking_id: uuid('booking_id').references(() => bookings.id),
+  amount: decimal('amount', { precision: 12, scale: 2 }),
+  currency: varchar('currency', { length: 3 }),
+  status: varchar('status', { length: 40 }),
+  // Full provider payload, for dispute resolution.
+  payload: jsonb('payload'),
+  processed_at: timestamp('processed_at'),
+  processing_error: text('processing_error'),
+  created_at: timestamp('created_at').defaultNow().notNull(),
+}, (table) => [
+  uniqueIndex('payment_events_event_key_idx').on(table.event_key),
+  index('payment_events_tx_ref_idx').on(table.tx_ref),
+]);
+
+/**
+ * What Via earned and what each supplier is owed, per confirmed booking line.
+ * Without this there is no way to reconcile Flutterwave settlements against
+ * what the platform believes it is due.
+ */
+export const commissionLedger = pgTable('commission_ledger', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  booking_id: uuid('booking_id').references(() => bookings.id).notNull(),
+  booking_item_id: uuid('booking_item_id').references(() => bookingItems.id, { onDelete: 'cascade' }),
+  hotel_id: uuid('hotel_id').references(() => hotels.id),
+  gross_amount: decimal('gross_amount', { precision: 12, scale: 2 }).notNull(),
+  commission_rate: decimal('commission_rate', { precision: 5, scale: 2 }).notNull(),
+  commission_amount: decimal('commission_amount', { precision: 12, scale: 2 }).notNull(),
+  supplier_payout: decimal('supplier_payout', { precision: 12, scale: 2 }).notNull(),
+  currency: varchar('currency', { length: 3 }).notNull(),
+  // 'accrued' when the booking confirms, 'settled' once the payout clears.
+  state: varchar('state', { length: 20 }).default('accrued').notNull(),
+  settled_at: timestamp('settled_at'),
+  created_at: timestamp('created_at').defaultNow().notNull(),
+}, (table) => [
+  index('commission_ledger_booking_idx').on(table.booking_id),
+  index('commission_ledger_hotel_idx').on(table.hotel_id),
+]);
+
+/**
+ * Server-side FX. Replaces the two disagreeing hardcoded rates (1470 in the
+ * app, 1300 in the itinerary generator). One row per currency pair; the app
+ * reads rates from the API rather than shipping its own.
+ */
+export const fxRates = pgTable('fx_rates', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  base_currency: varchar('base_currency', { length: 3 }).notNull(),
+  quote_currency: varchar('quote_currency', { length: 3 }).notNull(),
+  rate: decimal('rate', { precision: 18, scale: 8 }).notNull(),
+  source: varchar('source', { length: 40 }).default('manual').notNull(),
+  fetched_at: timestamp('fetched_at').defaultNow().notNull(),
+}, (table) => [
+  uniqueIndex('fx_rates_pair_idx').on(table.base_currency, table.quote_currency),
+]);
 
 
 // Reviews

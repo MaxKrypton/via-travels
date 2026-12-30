@@ -3,6 +3,7 @@ import { Request, Response, Router } from "express";
 import { videoService } from "../services/Content.videos";
 import { MulterRequest, upload } from "../utils/config/multer";
 import { authMiddleware } from "../middleware/authMiddleware";
+import { hotelAuthMiddleware } from "../middleware/hotelAuthMiddleware";
 import { videoStreamingController } from "../repository/videostreaming";
 import { rolesAndPermissions } from "../middleware/RolesAndPermissions";
 
@@ -34,7 +35,7 @@ VideoRoute.post('/upload/:hotelId',
     { name: 'video', maxCount: 1 },
     { name: 'thumbnail', maxCount: 1 }
   ]),
-  authMiddleware,
+  hotelAuthMiddleware,
   rolesAndPermissions.customerNotPermitted,
   (req: Request, res: Response) => {
     return videoService.uploadVideo(req as MulterRequest, res);
@@ -42,12 +43,12 @@ VideoRoute.post('/upload/:hotelId',
 );
 
 // Update video details
-VideoRoute.patch('/update/:videoId', authMiddleware, rolesAndPermissions.customerNotPermitted, (req: Request, res: Response) => {
+VideoRoute.patch('/update/:videoId', hotelAuthMiddleware, rolesAndPermissions.customerNotPermitted, (req: Request, res: Response) => {
   return videoService.updateVideo(req, res);
 });
 
 // Delete video
-VideoRoute.delete('/delete/:videoId', authMiddleware, rolesAndPermissions.customerNotPermitted, (req: Request, res: Response) => {
+VideoRoute.delete('/delete/:videoId', hotelAuthMiddleware, rolesAndPermissions.customerNotPermitted, (req: Request, res: Response) => {
   return videoService.deleteVideo(req, res);
 });
 

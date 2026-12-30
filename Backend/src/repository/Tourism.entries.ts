@@ -1,6 +1,6 @@
 import { Request } from 'express';
 import { database } from '../utils/config/database';
-import { tourismEntries, itineraries, userTable } from '../utils/config/schema';
+import { hotelMedia, hotels, itineraries, tourismEntries, userTable, videos } from '../utils/config/schema';
 import { eq, ilike, or, and } from 'drizzle-orm';
 import { HttpStatusCodes } from '../utils/helpers';
 import { DataResponse } from '../utils/types';
@@ -60,6 +60,38 @@ const normalizeInterests = (interests: unknown): string[] =>
     : [];
 
 type TourismEntry = typeof tourismEntries.$inferSelect;
+
+type ItineraryHotel = {
+  id: string;
+  name: string;
+  shortDescription: string | null;
+  longDescription: string | null;
+  starRating: string;
+  propertyType: string;
+  streetAddress: string;
+  city: string;
+  state: string;
+  country: string;
+  latitude: string | null;
+  longitude: string | null;
+  businessEmail: string | null;
+  businessMobile: string | null;
+  businessContact: string | null;
+  businessContactMobile: string | null;
+  media: {
+    id: string;
+    mediaType: string;
+    mediaCategory: string;
+    url: string;
+  }[];
+  videos: {
+    id: string;
+    title: string;
+    videoUrl: string;
+    thumbnailUrl: string | null;
+    viewCount: number | null;
+  }[];
+};
 
 const normalizeCurrency = (currency: unknown): ItineraryCurrency => {
   const normalized = String(currency || '').trim().toUpperCase();
@@ -155,6 +187,47 @@ const getSearchableEntryText = (entry: TourismEntry) =>
     entry.category,
     ...(entry.tags || []),
   ].join(' ').toLowerCase();
+
+const normalizeMatchText = (value: string | null | undefined) =>
+  String(value || '')
+    .toLowerCase()
+    .replace(/&/g, ' and ')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .replace(/\b(hotel|resort|lodge|boutique|restaurant|guesthouse|guest house|motel|apartments|apartment|suites|suite|the)\b/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+const getTokenSet = (value: string) =>
+  new Set(
+    normalizeMatchText(value)
+      .split(' ')
+      .filter((token) => token.length >= 3)
+  );
+
+const getTokenOverlapScore = (left: string, right: string) => {
+  const leftTokens = getTokenSet(left);
+  const rightTokens = getTokenSet(right);
+  if (leftTokens.size === 0 || rightTokens.size === 0) return 0;
+
+  let overlap = 0;
+  leftTokens.forEach((token) => {
+    if (rightTokens.has(token)) overlap += 1;
+  });
+
+  return overlap / Math.max(leftTokens.size, rightTokens.size);
+};
+
+const isHotelMatch = (suggestedName: string, hotelName: string) => {
+  const normalizedSuggestion = normalizeMatchText(suggestedName);
+  const normalizedHotel = normalizeMatchText(hotelName);
+  if (!normalizedSuggestion || !normalizedHotel) return false;
+
+  return (
+    normalizedSuggestion.includes(normalizedHotel) ||
+    normalizedHotel.includes(normalizedSuggestion) ||
+    getTokenOverlapScore(suggestedName, hotelName) >= 0.6
+  );
+};
 
 const getEntryInterestMatches = (entry: TourismEntry, interests: string[]) => {
   const searchable = getSearchableEntryText(entry);
@@ -292,6 +365,91 @@ const selectRelevantEntries = (
 type NewEntry = typeof tourismEntries.$inferInsert;
 
 class TourismRepository {
+  private async getSuggestedHotels(
+    relevantEntries: TourismEntry[],
+    itineraryText: string
+  ): Promise<ItineraryHotel[]> {
+    const accommodationEntries = relevantEntries.filter((entry) => entry.category === 'accommodation');
+
+    if (accommodationEntries.length === 0 && !itineraryText) return [];
+
+    const normalizedItineraryText = normalizeMatchText(itineraryText);
+    const hotelRows = await database
+      .select({
+        hotel: hotels,
+        media: hotelMedia,
+        video: videos,
+      })
+      .from(hotels)
+      .leftJoin(hotelMedia, eq(hotels.id, hotelMedia.hotel_id))
+      .leftJoin(videos, eq(hotels.id, videos.hotel_id))
+      .where(eq(hotels.status, 'active'));
+
+    const hotelMap = new Map<string, ItineraryHotel>();
+    const mediaIdsByHotel = new Map<string, Set<string>>();
+    const videoIdsByHotel = new Map<string, Set<string>>();
+
+    hotelRows.forEach((row) => {
+      const hotel = row.hotel;
+      const normalizedHotelName = normalizeMatchText(hotel.name);
+      const matchedByEntry = accommodationEntries.some((entry) => isHotelMatch(entry.name, hotel.name));
+      const matchedByText = !!normalizedHotelName && normalizedItineraryText.includes(normalizedHotelName);
+
+      if (!matchedByEntry && !matchedByText) return;
+
+      if (!hotelMap.has(hotel.id)) {
+        hotelMap.set(hotel.id, {
+          id: hotel.id,
+          name: hotel.name,
+          shortDescription: hotel.short_description,
+          longDescription: hotel.long_description,
+          starRating: String(hotel.star_rating),
+          propertyType: hotel.property_type,
+          streetAddress: hotel.street_address,
+          city: hotel.city,
+          state: hotel.state,
+          country: hotel.country,
+          latitude: hotel.latitude ? String(hotel.latitude) : null,
+          longitude: hotel.longitude ? String(hotel.longitude) : null,
+          businessEmail: hotel.business_email,
+          businessMobile: hotel.business_mobile,
+          businessContact: hotel.business_contact,
+          businessContactMobile: hotel.business_contact_mobile,
+          media: [],
+          videos: [],
+        });
+        mediaIdsByHotel.set(hotel.id, new Set());
+        videoIdsByHotel.set(hotel.id, new Set());
+      }
+
+      const mappedHotel = hotelMap.get(hotel.id)!;
+      const mediaIds = mediaIdsByHotel.get(hotel.id)!;
+      const videoIds = videoIdsByHotel.get(hotel.id)!;
+
+      if (row.media && !mediaIds.has(row.media.id)) {
+        mediaIds.add(row.media.id);
+        mappedHotel.media.push({
+          id: row.media.id,
+          mediaType: row.media.media_type,
+          mediaCategory: row.media.media_category,
+          url: row.media.url,
+        });
+      }
+
+      if (row.video && !videoIds.has(row.video.id)) {
+        videoIds.add(row.video.id);
+        mappedHotel.videos.push({
+          id: row.video.id,
+          title: row.video.title,
+          videoUrl: row.video.video_url,
+          thumbnailUrl: row.video.thumbnail_url,
+          viewCount: row.video.view_count,
+        });
+      }
+    });
+
+    return Array.from(hotelMap.values()).slice(0, 6);
+  }
 
   // Get all entries with optional filters
   async getAllEntries(req: Request): Promise<DataResponse> {
@@ -470,6 +628,8 @@ Rules:
         };
       }
 
+      const suggestedHotels = await this.getSuggestedHotels(relevantEntries, itineraryText);
+
       // Save to database
       const [saved] = await database.insert(itineraries).values({
         userId: userId!,
@@ -482,7 +642,7 @@ Rules:
       }).returning();
 
       return {
-        data: { itinerary: itineraryText, id: saved.id },
+        data: { itinerary: itineraryText, id: saved.id, hotels: suggestedHotels },
         status: HttpStatusCodes.CREATED,
         message: 'Itinerary generated successfully'
       };

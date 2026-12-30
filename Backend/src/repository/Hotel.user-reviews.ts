@@ -4,8 +4,8 @@ import { HttpStatusCodes } from "../utils/helpers";
 import { database } from "../utils/config/database";
 import { DataResponse } from "../utils/types";
 import { MulterRequest } from "../utils/config/multer";
-import { reviews, userTable, hotels, userProfiles } from '../utils/config/schema';
-import { desc, eq } from "drizzle-orm";
+import { reviews, userTable, hotels, userProfiles, bookings } from '../utils/config/schema';
+import { and, desc, eq, inArray, lte } from "drizzle-orm";
 import fileUpload from "./File.upload";
 
 // Define types using Drizzle's type inference
@@ -20,6 +20,45 @@ class ReviewRepo {
   ): Promise<DataResponse> {
     try {
       const user_ID = req.user?.id as string;
+
+      // Only guests who actually completed a stay may review. Without this,
+      // anyone could review any property, which makes ratings worthless and
+      // invites paid review farms.
+      const stay = await database
+        .select({ id: bookings.id })
+        .from(bookings)
+        .where(
+          and(
+            eq(bookings.user_id, user_ID),
+            eq(bookings.hotel_id, reviewData.hotel_id),
+            inArray(bookings.status, ['confirmed', 'completed']),
+            lte(bookings.check_in_date, new Date())
+          )
+        )
+        .limit(1);
+
+      if (stay.length === 0) {
+        return {
+          data: '',
+          status: HttpStatusCodes.FORBIDDEN,
+          message: "You can review a property once you have stayed there."
+        };
+      }
+
+      // One review per guest per hotel; edit the existing one instead.
+      const existing = await database
+        .select({ id: reviews.id })
+        .from(reviews)
+        .where(and(eq(reviews.user_id, user_ID), eq(reviews.hotel_id, reviewData.hotel_id)))
+        .limit(1);
+
+      if (existing.length > 0) {
+        return {
+          data: existing[0],
+          status: HttpStatusCodes.BAD_REQUEST,
+          message: "You have already reviewed this property. Edit your existing review instead."
+        };
+      }
 
       let mediaUrl = null;
       if (req.file) {
@@ -68,18 +107,29 @@ class ReviewRepo {
     reviewData: Partial<Pick<Review, 'rating' | 'review_text'>>
   ): Promise<DataResponse> {
     const review_id = req.params.reviewId;
+    const userId = req.user?.id as string;
     try {
       const data: Partial<Review> = {
         ...reviewData,
         updated_at: new Date()
       };
 
+      // Scoped to the author. Without the user_id predicate any authenticated
+      // user could rewrite anyone's review by guessing its id.
       const updatedReview = await database
         .update(reviews)
         .set(data)
-        .where(eq(reviews.id, review_id))
+        .where(and(eq(reviews.id, review_id), eq(reviews.user_id, userId)))
         .returning()
         .then((rows) => rows[0]);
+
+      if (!updatedReview) {
+        return {
+          data: '',
+          status: HttpStatusCodes.NOT_FOUND,
+          message: "Review not found, or it is not yours to edit"
+        };
+      }
 
       return {
         data: updatedReview,
@@ -195,12 +245,27 @@ class ReviewRepo {
 
   async deleteReview(req: Request, res: Response): Promise<DataResponse> {
     const review_id = req.params.reviewId;
+    const userId = req.user?.id as string;
+    const isModerator = req.user?.role === 'via-admin';
     try {
+      // Authors delete their own; via-admins may moderate any.
       const deletedReview = await database
         .delete(reviews)
-        .where(eq(reviews.id, review_id))
+        .where(
+          isModerator
+            ? eq(reviews.id, review_id)
+            : and(eq(reviews.id, review_id), eq(reviews.user_id, userId))
+        )
         .returning()
         .then((rows) => rows[0]);
+
+      if (!deletedReview) {
+        return {
+          data: '',
+          status: HttpStatusCodes.NOT_FOUND,
+          message: "Review not found, or it is not yours to delete"
+        };
+      }
 
       return {
         data: deletedReview,

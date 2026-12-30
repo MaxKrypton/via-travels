@@ -25,7 +25,6 @@ import * as Progress from "react-native-progress";
 import FontAwesome from "@expo/vector-icons/FontAwesome";
 import Reviews from "../components/Reviews";
 import { useNavigation } from "@react-navigation/native";
-import axios from "axios";
 import AuthContext from "../context/AuthContext";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import RoomComponent from "../components/RoomComponent";
@@ -33,13 +32,14 @@ import MapLocation from "../components/MapLocation";
 import Loading from "./LoadingScreen";
 import { WebView } from "react-native-webview";
 import { useCurrency } from "../context/CurrencyContext";
+import apiService from "../services/api";
 
 const { width } = Dimensions.get("window");
 const IMG_HEIGHT = 350;
 
 const HotelProfile = () => {
   const [isloading, setIsLoading] = useState(true);
-  const { currentID, currentRoomId, ip } = useContext(AuthContext);
+  const { currentID } = useContext(AuthContext);
   const [hotelName, setHotelName] = useState();
   const [adresse, setAdresse] = useState();
   const [summary, setSummary] = useState("");
@@ -59,16 +59,14 @@ const HotelProfile = () => {
   const [basePrice, setBaseprice] = useState();
   const [baseCurrency, setBaseCurrency] = useState("RWF");
   const [menu, setMenu] = useState();
-  const [email, setEmail] = useState()
-  const [phone, setPhone] = useState()
+  const [email, setEmail] = useState();
+  const [phone, setPhone] = useState();
   const { formatPrice } = useCurrency();
 
   //API Calls
   useEffect(() => {
-    const url = `http://${ip}:8000/api/v1/hotels/profile/${currentID}`;
-
-    axios
-      .get(url)
+    apiService.hotels
+      .getById(currentID)
       .then((response) => {
         const result = response.data;
         const hotelDetails = result.data;
@@ -79,8 +77,8 @@ const HotelProfile = () => {
         setRoom(hotelDetails.total_rooms);
         setMedia(hotelDetails.media);
         setRoomInfo(hotelDetails.rooms);
-        setEmail(hotelDetails.business_email)
-        setPhone(hotelDetails.business_mobile)
+        setEmail(hotelDetails.business_email);
+        setPhone(hotelDetails.business_mobile);
 
         const lat = Number(hotelDetails.latitude);
         const lng = Number(hotelDetails.longitude);
@@ -103,6 +101,7 @@ const HotelProfile = () => {
       })
       .catch((error) => {
         console.log("We are facing an error", error);
+        setIsLoading(false);
       });
   }, []);
 
@@ -118,14 +117,14 @@ const HotelProfile = () => {
           translateY: interpolate(
             scrollOffset.value,
             [-IMG_HEIGHT, 0, IMG_HEIGHT],
-            [-IMG_HEIGHT / 2, 0, IMG_HEIGHT * 0.4]
+            [-IMG_HEIGHT / 2, 0, IMG_HEIGHT * 0.4],
           ),
         },
         {
           scale: interpolate(
             scrollOffset.value,
             [-IMG_HEIGHT, 0, IMG_HEIGHT],
-            [2, 1, 1]
+            [2, 1, 1],
           ),
         },
       ],
@@ -162,7 +161,9 @@ const HotelProfile = () => {
           {/* Header Section */}
           <InfoCard style={styles.headerCard}>
             <View style={styles.hotelTitleRow}>
-              <Text style={styles.hotelName} numberOfLines={3}>{hotelName}</Text>
+              <Text style={styles.hotelName} numberOfLines={3}>
+                {hotelName}
+              </Text>
               {!!rate && (
                 <View style={styles.ratingPill}>
                   <FontAwesome name="star" size={13} color="#F9A825" />
@@ -173,12 +174,18 @@ const HotelProfile = () => {
 
             <View style={styles.locationRow}>
               <Entypo name="location" size={20} color="#1995AD" />
-              <Text style={styles.address} numberOfLines={2}>{adresse}</Text>
+              <Text style={styles.address} numberOfLines={2}>
+                {adresse}
+              </Text>
             </View>
 
             <View style={styles.headerFooterRow}>
               <View style={styles.roomPill}>
-                <MaterialCommunityIcons name="bed-king-outline" size={18} color="#1995AD" />
+                <MaterialCommunityIcons
+                  name="bed-king-outline"
+                  size={18}
+                  color="#1995AD"
+                />
                 <Text style={styles.roomPillText}>
                   {room ? `${room} rooms` : "Rooms available"}
                 </Text>
@@ -186,7 +193,9 @@ const HotelProfile = () => {
 
               <View style={styles.priceContainer}>
                 <Text style={styles.priceEyebrow}>From</Text>
-                <Text style={styles.price}>{formatPrice(basePrice || 0, baseCurrency)}</Text>
+                <Text style={styles.price}>
+                  {formatPrice(basePrice || 0, baseCurrency)}
+                </Text>
                 <Text style={styles.priceLabel}>per night</Text>
               </View>
             </View>
@@ -196,7 +205,7 @@ const HotelProfile = () => {
           <InfoCard>
             <Text style={styles.sectionTitle}>About</Text>
             <Text style={styles.summaryText}>{summary}</Text>
-            
+
             <View style={styles.contactInfo}>
               <View style={styles.contactRow}>
                 <Entypo name="mail" size={18} color="#1995AD" />

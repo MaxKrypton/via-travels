@@ -5,6 +5,7 @@ import express from 'express';
 import { Request, Response } from 'express';
 import { HotelAuthenticationService } from '../services/hotelAuthService';
 import { authMiddleware } from '../middleware/authMiddleware';
+import { hotelAuthMiddleware } from '../middleware/hotelAuthMiddleware';
 
 const Router = express.Router();
 const hotelAuthService = new HotelAuthenticationService();
@@ -31,7 +32,7 @@ Router.post('/set-password', authMiddleware, async (req: Request, res: Response)
  * GET /hotel-auth/me
  * Get current hotel data (requires authentication)
  */
-Router.get('/me', authMiddleware, async (req: Request, res: Response) => {
+Router.get('/me', hotelAuthMiddleware, async (req: Request, res: Response) => {
   hotelAuthService.getHotelData(req, res);
 });
 
