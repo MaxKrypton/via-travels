@@ -15,6 +15,7 @@
     "validate": "npm run lint:fix",
     "dbGenerate": "drizzle-kit generate",
     "dbMigrate": "drizzle-kit push",
+    "migrate": "ts-node scripts/migrate.ts",
     "make-admin": "node scripts/make-admin.js",
     "seed:hotels": "node scripts/data_sql/run-seed.js hotels-seed.sql",
     "seed:ahaic": "node scripts/data_sql/run-seed.js ahaic-hotels.sql",

@@ -183,8 +183,9 @@ Backend/drizzle.config.ts
 Backend/src/utils/config/schema.ts
 ```
 
-An existing database also needs `Backend/migrations/0001-booking-integrity.up.sql`, once. It adds the
-booking, payment and commission tables. Back up the database first.
+An existing database also needs `npm run migrate`, once. It adds the booking, payment and commission
+tables and columns, and does nothing if they are already there. Back up the database first (in Neon,
+create a branch). Without it, hotel pages fail with `column "commission_rate" does not exist`.
 
 To make a registered user a Via admin, run `npm run make-admin -- person@example.com`.
 
