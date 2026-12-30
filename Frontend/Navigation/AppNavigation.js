@@ -29,6 +29,7 @@ import BookingConfirmationScreen from "../selection/BookingConfirmationScreen";
 import WelcomeScreen from "../screens/WelcomeScreen";
 import AuthContext from "../context/AuthContext";
 import ItineraryScreen from "../screens/ItineraryScreen";
+import DayOutScreen from "../screens/DayOutScreen";
 import AttractionsScreen from "../screens/AttractionsScreen";
 import SavedItinerariesScreen from "../screens/SavedItinerariesScreen";
 import MyBookingsScreen from "../screens/MyBookingsScreen";
@@ -117,6 +118,11 @@ const HomeStackNavigator = () => (
       }}
     />
     <Stack.Screen
+      name="Day Out"
+      component={DayOutScreen}
+      options={{ headerShown: true, title: "Day out" }}
+    />
+    <Stack.Screen
       name="Attractions"
       component={AttractionsScreen}
       options={{ headerShown: true, title: "Explore Rwanda" }}
@@ -200,6 +206,11 @@ const PlanStackNavigator = () => (
       name={PLAN_MAIN}
       component={ItineraryScreen}
       options={{ headerShown: false }}
+    />
+    <Stack.Screen
+      name="Day Out"
+      component={DayOutScreen}
+      options={{ headerShown: true, title: "Day out" }}
     />
     <Stack.Screen
       name="Attractions"

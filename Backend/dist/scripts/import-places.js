@@ -13,13 +13,15 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.importPlaces = exports.nameKey = void 0;
-// Adds researched hotels, cafes and restaurants (src/seed/rwanda-places.json) to the database.
-// Usage: npm run import:places            see what would be added
-//        npm run import:places -- save    add it
+// Adds researched cafes, things to do, restaurants and hotels (src/seed/rwanda-places.json).
+// Usage: npm run import:places            see what would change
+//        npm run import:places -- save    change it
 //
-// Places already in the database are left alone, so it is safe to run again after adding to the
-// file. Imported hotels have no rooms, so guests can find them but not book them. Those with
-// "active": false are saved but hidden: check that they are still open first.
+// Safe to run again after editing the file: places this script added earlier are updated, and places
+// you added yourself only gain the tags the day planner needs.
+// Imported hotels have no rooms, so guests can find them but not book them. Those with
+// "active": false are saved but hidden: they may have closed, or they are luxury places
+// ("upscale") that most people using the app will never go to.
 const fs_1 = __importDefault(require("fs"));
 const path_1 = __importDefault(require("path"));
 const FILLER = new Set(['the', 'hotel', 'hotels', 'ltd', 'kigali', 'rwanda', 'and', 'at']);
@@ -37,12 +39,66 @@ const describe = (hotel) => {
     const grade = hotel.gradedYear ? ` It was given ${hotel.stars} star${hotel.stars === 1 ? '' : 's'} by the Rwanda Development Board in ${hotel.gradedYear}.` : '';
     return `${article} ${kind} in ${where}.${grade}`;
 };
+const SOURCE_NOTE = 'Source: ';
+const toEntry = (place) => ({
+    name: place.name,
+    description: `${place.description} ${SOURCE_NOTE}${place.source}.`,
+    location: place.location,
+    price: place.priceRwf,
+    contact: place.contact,
+    // The entry fee for visitors who pay a different one, read by the trip planner.
+    pricing: place.tiers ? JSON.stringify({ tiers: place.tiers }) : null,
+    tags: [
+        ...(place.kind ? ['food-and-drink', 'food', place.kind, ...(place.kind === 'cafe' ? ['coffee'] : [])] : ['day-out']),
+        ...place.tags,
+    ],
+});
+/** What a place already in the database should look like after the import. */
+const refresh = (current, entry) => {
+    var _a, _b;
+    return ((_a = current.description) === null || _a === void 0 ? void 0 : _a.includes(SOURCE_NOTE))
+        ? entry
+        : {
+            name: current.name,
+            description: current.description,
+            location: current.location,
+            price: Number(current.price_rwf),
+            contact: current.booking_contact,
+            pricing: current.pricing_details && JSON.stringify(current.pricing_details),
+            tags: [...new Set([...((_b = current.tags) !== null && _b !== void 0 ? _b : []), ...entry.tags])],
+        };
+};
+const isSame = (current, next) => {
+    var _a, _b;
+    return current.name === next.name && current.description === next.description && current.location === next.location &&
+        Number(current.price_rwf) === next.price && ((_a = current.booking_contact) !== null && _a !== void 0 ? _a : null) === ((_b = next.contact) !== null && _b !== void 0 ? _b : null) &&
+        JSON.stringify(current.tags) === JSON.stringify(next.tags);
+};
 const importPlaces = (run, data, save) => __awaiter(void 0, void 0, void 0, function* () {
     var _a, _b, _c, _d, _e;
+    const namesOf = (place) => { var _a; return [place.name, ...((_a = place.aliases) !== null && _a !== void 0 ? _a : [])].map(exports.nameKey); };
     const knownHotels = new Set((yield run('SELECT name FROM hotels')).rows.map((row) => (0, exports.nameKey)(row.name)));
-    const knownFood = new Set((yield run('SELECT name FROM tourism_entries')).rows.map((row) => (0, exports.nameKey)(row.name)));
-    const hotels = data.hotels.filter((hotel) => { var _a; return ![hotel.name, ...((_a = hotel.aliases) !== null && _a !== void 0 ? _a : [])].some((name) => knownHotels.has((0, exports.nameKey)(name))); });
-    const food = data.food.filter((place) => !knownFood.has((0, exports.nameKey)(place.name)));
+    const hotels = data.hotels.filter((hotel) => !namesOf(hotel).some((key) => knownHotels.has(key)));
+    const upscale = new Set(data.hotels.filter((hotel) => hotel.upscale).map((hotel) => hotel.name));
+    const toHide = (yield run(`SELECT h.id, h.name FROM hotels h
+     WHERE h.hotel_status = 'active' AND h.long_description LIKE $1
+       AND NOT EXISTS (SELECT 1 FROM room r WHERE r.hotel_id = h.id)`, [`%${SOURCE_NOTE}%`])).rows.filter((row) => upscale.has(row.name));
+    const entries = (yield run('SELECT id, name, description, location, price_rwf, booking_contact, pricing_details, tags FROM tourism_entries')).rows;
+    const knownEntries = new Map(entries.map((row) => [(0, exports.nameKey)(row.name), row]));
+    const added = [];
+    const updated = [];
+    for (const place of [...data.food, ...data.things]) {
+        const entry = toEntry(place);
+        const key = namesOf(place).find((name) => knownEntries.has(name));
+        if (!key) {
+            added.push(entry);
+            continue;
+        }
+        const current = knownEntries.get(key);
+        const next = refresh(current, entry);
+        if (!isSame(current, next))
+            updated.push({ id: current.id, entry: next });
+    }
     if (save) {
         yield run('BEGIN');
         try {
@@ -65,10 +121,15 @@ const importPlaces = (run, data, save) => __awaiter(void 0, void 0, void 0, func
                     hotel.active ? 'active' : 'inactive',
                 ]);
             }
-            for (const place of food) {
-                yield run(`INSERT INTO tourism_entries (category, name, description, location, price_rwf, price_usd, tags, booking_contact)
-           VALUES ('activity', $1, $2, $3, 0, 0, $4, $5)`, [place.name, `${place.description} Source: ${place.source}.`, place.location,
-                    ['food-and-drink', 'food', place.kind, ...(place.kind === 'cafe' ? ['coffee'] : []), ...place.tags], place.contact]);
+            for (const hotel of toHide)
+                yield run(`UPDATE hotels SET hotel_status = 'inactive' WHERE id = $1`, [hotel.id]);
+            for (const entry of added) {
+                yield run(`INSERT INTO tourism_entries (category, name, description, location, price_rwf, price_usd, tags, booking_contact, pricing_details)
+           VALUES ('activity', $1, $2, $3, $4, 0, $5, $6, $7::jsonb)`, [entry.name, entry.description, entry.location, entry.price, entry.tags, entry.contact, entry.pricing]);
+            }
+            for (const { id, entry } of updated) {
+                yield run(`UPDATE tourism_entries SET name = $2, description = $3, location = $4, price_rwf = $5, tags = $6, booking_contact = $7, pricing_details = $8::jsonb
+           WHERE id = $1`, [id, entry.name, entry.description, entry.location, entry.price, entry.tags, entry.contact, entry.pricing]);
             }
             yield run('COMMIT');
         }
@@ -77,11 +138,13 @@ const importPlaces = (run, data, save) => __awaiter(void 0, void 0, void 0, func
             throw error;
         }
     }
+    const isFood = (entry) => entry.tags.includes('food');
     return {
+        food: added.filter(isFood).map((entry) => entry.name),
+        things: added.filter((entry) => !isFood(entry)).map((entry) => entry.name),
+        updated: updated.map(({ entry }) => entry.name),
         shown: hotels.filter((hotel) => hotel.active).map((hotel) => hotel.name),
-        hidden: hotels.filter((hotel) => !hotel.active).map((hotel) => hotel.name),
-        food: food.map((place) => place.name),
-        skipped: data.hotels.length - hotels.length + data.food.length - food.length,
+        hidden: [...hotels.filter((hotel) => !hotel.active), ...toHide].map((hotel) => hotel.name),
     };
 });
 exports.importPlaces = importPlaces;
@@ -96,11 +159,13 @@ const main = () => __awaiter(void 0, void 0, void 0, function* () {
     yield client.connect();
     try {
         const result = yield (0, exports.importPlaces)((sql, values) => client.query(sql, values), data, save);
-        console.log(`Hotels guests will see (${result.shown.length}): ${result.shown.join(', ')}`);
-        console.log(`\nHotels kept hidden until checked (${result.hidden.length}): ${result.hidden.join(', ')}`);
-        console.log(`\nCafes and restaurants (${result.food.length}): ${result.food.join(', ')}`);
-        console.log(`\nAlready in the database, left alone: ${result.skipped}`);
-        console.log(save ? '\nSaved.' : '\nNothing saved yet. To save, run: npm run import:places -- save');
+        const list = (title, names) => console.log(`${title} (${names.length}): ${names.join(', ') || 'none'}\n`);
+        list('Cafes and restaurants to add', result.food);
+        list('Things to do to add', result.things);
+        list('Places to update', result.updated);
+        list('Hotels people will see', result.shown);
+        list('Hotels kept hidden', result.hidden);
+        console.log(save ? 'Saved.' : 'Nothing saved yet. To save, run: npm run import:places -- save');
     }
     finally {
         yield client.end();

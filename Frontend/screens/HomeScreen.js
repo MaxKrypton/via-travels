@@ -22,7 +22,8 @@ import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { useContext } from "react";
 import AuthContext from "../context/AuthContext";
 import TopHotels from "../components/TopHotels";
-import FoodPlaces from "../components/FoodPlaces";
+import DayOutCard from "../components/DayOutCard";
+import KigaliPlaces from "../components/KigaliPlaces";
 import apiService from "../services/api";
 import useAppReloadRefresh from "../hooks/useAppReloadRefresh";
 
@@ -196,11 +197,12 @@ const HomeScreen = () => {
             </View>
           </SafeAreaView>
 
-          <TopHotels />
+          <DayOutCard />
+          <KigaliPlaces refreshKey={refreshCount} />
 
-          <LivePlaces />
+          <TopHotels />
           <BestDeals refreshKey={refreshCount} />
-          <FoodPlaces refreshKey={refreshCount} />
+          <LivePlaces />
           <Text
             style={{
               fontSize: 23,

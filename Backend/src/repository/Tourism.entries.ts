@@ -216,7 +216,8 @@ const getEntryPriceUSD = (entry: TourismEntry) => {
 // Nobody gives hotel nights, transport or permits away: no price there means we don't know it.
 const isPriceUnknown = (entry: TourismEntry) =>
   getEntryPriceUSD(entry) === 0 &&
-  (['accommodation', 'transport', 'permit'].includes(entry.category) || !!entry.tags?.includes('food-and-drink'));
+  (['accommodation', 'transport', 'permit'].includes(entry.category) || !!entry.tags?.includes('food-and-drink') ||
+    (!!entry.tags?.includes('day-out') && !entry.tags.includes('free')));
 
 const formatEntryPrice = (entry: TourismEntry, currency: ItineraryCurrency) => {
   const entryPriceUSD = getEntryPriceUSD(entry);
@@ -705,7 +706,7 @@ class TourismRepository {
 
       // Build context from database (RAG)
       const context = relevantEntries.map(e =>
-        `[${e.category.toUpperCase()}] ${e.name} | ${e.location || 'Rwanda'} | ${truncate(e.description)} | Price: ${formatEntryPrice(e, preferredCurrency)} | Contact: ${e.bookingContact || 'N/A'}${bookableIds.has(e.id) ? ' | BOOKABLE IN APP' : ''} | Tags: ${(e.tags || []).join(', ')}`
+        `[${e.category.toUpperCase()}] ${e.name} | ${e.location || 'Rwanda'} | ${truncate(e.description)} | Price: ${formatEntryPrice(e, preferredCurrency)} | Contact: ${e.bookingContact || 'N/A'}${bookableIds.has(e.id) ? ' | BOOKABLE IN APP' : ''} | Tags: ${(e.tags || []).filter((tag) => !tag.includes(':')).join(', ')}`
       ).join('\n');
 
       const prompt = `You are a Rwanda travel expert. Using ONLY the verified Rwanda tourism data below, create a complete but concise ${requestedDays}-day itinerary.

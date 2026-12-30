@@ -8,24 +8,23 @@ import { useCurrency } from "../context/CurrencyContext";
 
 const MAX_HOTELS = 8;
 
-// Guest reviews come first. Until a hotel has some, its official star rating decides.
-const byRating = (a, b) =>
-  (Number(b.reviewAverage) || 0) - (Number(a.reviewAverage) || 0) ||
-  (Number(b.starRating ?? b.star_rating) || 0) - (Number(a.starRating ?? a.star_rating) || 0);
-
 const TopHotels = () => {
   const navigation = useNavigation();
   const { hotelData } = useContext(AuthContext);
-  const { formatPrice } = useCurrency();
+  const { convertPrice, formatPrice } = useCurrency();
 
-  const topHotels = useMemo(
-    () =>
-      (Array.isArray(hotelData) ? hotelData : [])
-        .filter((hotel) => hotel.media?.[0]?.url)
-        .sort(byRating)
-        .slice(0, MAX_HOTELS),
-    [hotelData],
-  );
+  const topHotels = useMemo(() => {
+    const price = (hotel) => (hotel.fromPrice ? convertPrice(hotel.fromPrice, hotel.currency) : Infinity);
+    // Best reviewed first, then the most affordable. Hotels without a price come last.
+    return (Array.isArray(hotelData) ? hotelData : [])
+      .filter((hotel) => hotel.media?.[0]?.url)
+      .sort((a, b) => {
+        const reviews = (Number(b.reviewAverage) || 0) - (Number(a.reviewAverage) || 0);
+        if (reviews !== 0) return reviews;
+        return price(a) === price(b) ? 0 : price(a) - price(b);
+      })
+      .slice(0, MAX_HOTELS);
+  }, [hotelData, convertPrice]);
 
   const openHotel = (hotelId) => {
     navigation.navigate("Hotel Profile", { hotelId });
@@ -35,7 +34,7 @@ const TopHotels = () => {
 
   return (
     <View>
-      <Text style={styles.sectionTitle}>Top Hotels</Text>
+      <Text style={styles.sectionTitle}>Places to stay</Text>
       <FlatList
         data={topHotels}
         horizontal

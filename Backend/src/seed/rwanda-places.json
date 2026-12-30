@@ -25,14 +25,15 @@
    "stars": 5,
    "gradedYear": 2026,
    "type": "Boutique Hotel",
-   "active": true,
+   "active": false,
    "source": "RDB star grading, November 2026",
    "address": "Rebero",
    "rooms": 9,
    "website": "https://www.thepinnaclekigali.com/",
    "aliases": [
     "The Pinnacle Kigali"
-   ]
+   ],
+   "upscale": true
   },
   {
    "name": "Mövenpick Hotel Kigali",
@@ -359,12 +360,13 @@
    "stars": 5,
    "gradedYear": 2019,
    "type": "Lodge",
-   "active": true,
+   "active": false,
    "source": "Visit Rwanda",
    "website": "https://wilderness-safaris.com/our-camps/camps/bisate-lodge",
    "aliases": [
     "Wilderness Bisate"
-   ]
+   ],
+   "upscale": true
   },
   {
    "name": "Singita Kwitonda Lodge",
@@ -374,9 +376,10 @@
    "stars": 0,
    "gradedYear": null,
    "type": "Lodge",
-   "active": true,
+   "active": false,
    "source": "Visit Rwanda",
-   "website": "https://singita.com/lodge/singita-kwitonda-lodge/"
+   "website": "https://singita.com/lodge/singita-kwitonda-lodge/",
+   "upscale": true
   },
   {
    "name": "Five Volcanoes Boutique Hotel",
@@ -422,8 +425,9 @@
    "stars": 0,
    "gradedYear": null,
    "type": "Lodge",
-   "active": true,
-   "source": "AFAR lodge guide"
+   "active": false,
+   "source": "AFAR lodge guide",
+   "upscale": true
   },
   {
    "name": "Classic Lodge",
@@ -582,9 +586,10 @@
    "stars": 0,
    "gradedYear": null,
    "type": "Resort",
-   "active": true,
+   "active": false,
    "source": "Visit Rwanda",
-   "website": "https://www.luxresorts.com/en/rwanda/hotel/luxlakekivu"
+   "website": "https://www.luxresorts.com/en/rwanda/hotel/luxlakekivu",
+   "upscale": true
   },
   {
    "name": "Delta Resort Hotel",
@@ -732,12 +737,13 @@
    "stars": 5,
    "gradedYear": 2018,
    "type": "Lodge",
-   "active": true,
+   "active": false,
    "source": "Visit Rwanda",
    "website": "https://www.oneandonlyresorts.com/one-and-only-nyungwe-house-rwanda",
    "aliases": [
     "Nyungwe House"
-   ]
+   ],
+   "upscale": true
   },
   {
    "name": "Nyungwe Top View Hill Hotel",
@@ -849,13 +855,14 @@
    "stars": 0,
    "gradedYear": null,
    "type": "Lodge",
-   "active": true,
+   "active": false,
    "source": "Visit Rwanda",
    "rooms": 6,
    "website": "https://wilderness-safaris.com/our-camps/camps/magashi",
    "aliases": [
     "Wilderness Magashi"
-   ]
+   ],
+   "upscale": true
   },
   {
    "name": "SALT of Akagera",
@@ -1292,249 +1299,1008 @@
  "food": [
   {
    "name": "Question Coffee Gishushu",
+   "aliases": [],
    "kind": "cafe",
    "location": "8 KG 8 Ave, Gishushu, Kigali",
-   "description": "Speciality coffee grown by women farmers, with brewing and tasting classes.",
+   "description": "Coffee grown by Rwandan women farmers, with brewing and tasting classes and free wifi.",
    "contact": "+250 781 968 027",
+   "priceRwf": 0,
    "tags": [
-    "coffee-class"
+    "area:remera",
+    "wifi",
+    "class"
    ],
-   "source": "Living in Kigali; Wanderlog"
+   "source": "Living in Kigali; SoberLife Rwanda"
   },
   {
    "name": "Rubia Coffee Roasters",
+   "aliases": [],
    "kind": "cafe",
-   "location": "Kigali",
-   "description": "Coffee roaster and café. Ranked 54th in The World's 100 Best Coffee Shops 2026.",
-   "contact": null,
+   "location": "KG 2 Ave, Kimihurura, Kigali",
+   "description": "Roasts its own coffee. Seats inside and outside, good food and wifi.",
+   "contact": "+250 787 930 040",
+   "priceRwf": 0,
    "tags": [
-    "award"
+    "area:kimihurura",
+    "wifi",
+    "work-friendly"
    ],
-   "source": "The New Times, March 2026"
+   "source": "Living in Kigali; Being Christina Jane"
   },
   {
    "name": "Kivu Noir",
+   "aliases": [],
    "kind": "cafe",
    "location": "Kiyovu, Kigali",
-   "description": "Stylish spot for Rwandan speciality coffee, breakfast and brunch.",
+   "description": "A quieter sit-down spot for Rwandan coffee and brunch.",
    "contact": "kivunoir.com",
+   "priceRwf": 0,
    "tags": [
+    "area:kiyovu",
     "brunch"
    ],
-   "source": "Living in Kigali; Go Further, November 2026"
+   "source": "Living in Kigali"
   },
   {
    "name": "Inzora Rooftop Café",
+   "aliases": [],
    "kind": "cafe",
-   "location": "Ikirezi Bookstore, 13 KG 5 Ave, Kigali",
-   "description": "Quiet rooftop behind a bookstore, with views over the hills.",
+   "location": "Ikirezi Bookstore, 13 KG 5 Ave, Kacyiru, Kigali",
+   "description": "Peaceful rooftop above a bookshop, with fresh juice and views over the hills.",
    "contact": "+250 789 539 764",
+   "priceRwf": 0,
    "tags": [
+    "area:kacyiru",
     "rooftop",
-    "work-friendly"
+    "brunch"
    ],
-   "source": "Living in Kigali; Wanderlog"
+   "source": "Living in Kigali; SoberLife Rwanda"
   },
   {
    "name": "Bourbon Coffee",
+   "aliases": [],
    "kind": "cafe",
-   "location": "Kigali",
-   "description": "Rwandan coffee chain with several branches in the city.",
-   "contact": null,
+   "location": "Kigali City Tower, UTC and MTN Centre, Kigali",
+   "description": "Rwandan coffee chain. An easy place to meet or work, with wifi.",
+   "contact": "+250 789 777 771",
+   "priceRwf": 0,
    "tags": [
-    "breakfast"
+    "area:centre",
+    "wifi",
+    "work-friendly"
    ],
-   "source": "Tripadvisor; Wikipedia"
+   "source": "Living in Kigali"
   },
   {
-   "name": "Fika Café",
+   "name": "Indabo Café Kimihurura",
+   "aliases": [],
+   "kind": "cafe",
+   "location": "11 KG 670 St, Kimihurura, Kigali",
+   "description": "Garden seating and brunch. There is another branch in Kiyovu.",
+   "contact": "+250 788 724 292",
+   "priceRwf": 0,
+   "tags": [
+    "area:kimihurura",
+    "garden",
+    "brunch",
+    "wifi"
+   ],
+   "source": "Living in Kigali"
+  },
+  {
+   "name": "Cave Coffee",
+   "aliases": [],
    "kind": "cafe",
    "location": "Kigali",
-   "description": "Small café with a relaxed feel and fresh food.",
+   "description": "Calm café full of plants.",
    "contact": null,
+   "priceRwf": 0,
    "tags": [],
-   "source": "Tripadvisor, 2026"
-  },
-  {
-   "name": "Brioche Gacuriro",
-   "kind": "cafe",
-   "location": "Gacuriro, Kigali",
-   "description": "Bakery café for pastries, sandwiches and coffee.",
-   "contact": null,
-   "tags": [
-    "bakery"
-   ],
-   "source": "Tripadvisor, 2026"
-  },
-  {
-   "name": "Baso Bakery",
-   "kind": "cafe",
-   "location": "Kigali",
-   "description": "Bakery known for its pastries and coffee.",
-   "contact": null,
-   "tags": [
-    "bakery"
-   ],
-   "source": "Go Further, November 2026; Tripadvisor"
+   "source": "Living in Kigali"
   },
   {
    "name": "Shokola Café",
+   "aliases": [],
    "kind": "cafe",
-   "location": "Kigali Public Library, Kigali",
-   "description": "Rooftop café at the public library with city views.",
+   "location": "Kigali Public Library rooftop, Kacyiru, Kigali",
+   "description": "Café on the library roof, with city views and wifi. Closed on Sundays.",
    "contact": null,
+   "priceRwf": 0,
    "tags": [
+    "area:kacyiru",
     "rooftop",
+    "wifi",
+    "work-friendly",
+    "days:1,2,3,4,5,6"
+   ],
+   "source": "SoberLife Rwanda; Caroline Syrup"
+  },
+  {
+   "name": "OneCup Coffee House",
+   "aliases": [
+    "One Cup Coffee Shop"
+   ],
+   "kind": "cafe",
+   "location": "Kimihurura, Kigali",
+   "description": "Rwandan-owned and calm, with beans roasted in Rwanda.",
+   "contact": null,
+   "priceRwf": 0,
+   "tags": [
+    "area:kimihurura",
     "work-friendly"
+   ],
+   "source": "SoberLife Rwanda; The New Times, November 2026"
+  },
+  {
+   "name": "YO KI GA LI",
+   "aliases": [],
+   "kind": "cafe",
+   "location": "17 KG 572 St, Kacyiru, Kigali",
+   "description": "Breakfast and an all-day menu, well liked by regulars.",
+   "contact": null,
+   "priceRwf": 0,
+   "tags": [
+    "area:kacyiru",
+    "brunch"
+   ],
+   "source": "The Scribs and Nibs; Kisimenti"
+  },
+  {
+   "name": "Tugende Café",
+   "aliases": [],
+   "kind": "cafe",
+   "location": "Next to Mamba Sports, Kimihurura, Kigali",
+   "description": "Good for working on a laptop or doing nothing at all.",
+   "contact": null,
+   "priceRwf": 0,
+   "tags": [
+    "area:kimihurura",
+    "work-friendly"
+   ],
+   "source": "The Scribs and Nibs"
+  },
+  {
+   "name": "Shamba Speciality Coffee",
+   "aliases": [],
+   "kind": "cafe",
+   "location": "Kimihurura, Kigali",
+   "description": "Rooftop café with coffee and alcohol-free drinks. Closed on Sundays.",
+   "contact": null,
+   "priceRwf": 0,
+   "tags": [
+    "area:kimihurura",
+    "rooftop",
+    "days:1,2,3,4,5,6"
+   ],
+   "source": "SoberLife Rwanda"
+  },
+  {
+   "name": "Feels Coffee",
+   "aliases": [],
+   "kind": "cafe",
+   "location": "Rugando, Kigali",
+   "description": "Small coffee studio and community space. Closed on Sundays.",
+   "contact": null,
+   "priceRwf": 0,
+   "tags": [
+    "area:kimihurura",
+    "days:1,2,3,4,5,6"
+   ],
+   "source": "SoberLife Rwanda"
+  },
+  {
+   "name": "Chess Cafe Kigali",
+   "aliases": [],
+   "kind": "cafe",
+   "location": "Kigali",
+   "description": "Coffee, soups and sandwiches at low prices.",
+   "contact": null,
+   "priceRwf": 0,
+   "tags": [
+    "cheap"
+   ],
+   "source": "Kisimenti"
+  },
+  {
+   "name": "Café Camellia Kisimenti",
+   "aliases": [],
+   "kind": "cafe",
+   "location": "Kisimenti, Remera, Kigali",
+   "description": "Simple meals and coffee inside a shopping centre, easy on the wallet.",
+   "contact": null,
+   "priceRwf": 0,
+   "tags": [
+    "area:remera",
+    "cheap"
    ],
    "source": "Wanderlog"
   },
   {
+   "name": "Tally Bakery Cafe",
+   "aliases": [],
+   "kind": "cafe",
+   "location": "Kigali",
+   "description": "Bakery café with a terrace, wifi and fair prices.",
+   "contact": null,
+   "priceRwf": 0,
+   "tags": [
+    "cheap",
+    "wifi",
+    "work-friendly",
+    "bakery"
+   ],
+   "source": "Wanderlog"
+  },
+  {
+   "name": "Brioche Kacyiru",
+   "aliases": [],
+   "kind": "cafe",
+   "location": "KG 543 St, Kacyiru, Kigali",
+   "description": "Bakery café that people use for working.",
+   "contact": null,
+   "priceRwf": 0,
+   "tags": [
+    "area:kacyiru",
+    "wifi",
+    "work-friendly",
+    "bakery"
+   ],
+   "source": "Wanderlog; Laptop Friendly Cafe"
+  },
+  {
+   "name": "Brioche Gacuriro",
+   "aliases": [],
+   "kind": "cafe",
+   "location": "Gacuriro, Kigali",
+   "description": "Bakery café for pastries, sandwiches and coffee.",
+   "contact": null,
+   "priceRwf": 0,
+   "tags": [
+    "bakery"
+   ],
+   "source": "Tripadvisor, 2026"
+  },
+  {
+   "name": "Baso Pâtissier",
+   "aliases": [
+    "Baso Bakery"
+   ],
+   "kind": "cafe",
+   "location": "Kiyovu, Kigali",
+   "description": "Pastries, coffee and brunch.",
+   "contact": null,
+   "priceRwf": 0,
+   "tags": [
+    "area:kiyovu",
+    "bakery",
+    "brunch"
+   ],
+   "source": "SoberLife Rwanda; Tripadvisor"
+  },
+  {
+   "name": "Lamane Bakery & Cafe",
+   "aliases": [],
+   "kind": "cafe",
+   "location": "Kisimenti, Remera, Kigali",
+   "description": "Bakery with breakfast and coffee.",
+   "contact": null,
+   "priceRwf": 0,
+   "tags": [
+    "area:remera",
+    "bakery"
+   ],
+   "source": "Kisimenti"
+  },
+  {
+   "name": "Inema Arts Cafe",
+   "aliases": [],
+   "kind": "cafe",
+   "location": "KG 563 St, Kacyiru, Kigali",
+   "description": "Café beside the Inema art gallery.",
+   "contact": null,
+   "priceRwf": 0,
+   "tags": [
+    "area:kacyiru",
+    "wifi"
+   ],
+   "source": "Being Christina Jane"
+  },
+  {
+   "name": "Inyuguti Art Hub",
+   "aliases": [],
+   "kind": "cafe",
+   "location": "Kibagabaga, Kigali",
+   "description": "Gallery and coffee shop in one.",
+   "contact": null,
+   "priceRwf": 0,
+   "tags": [
+    "area:remera"
+   ],
+   "source": "SoberLife Rwanda"
+  },
+  {
+   "name": "Fika Café",
+   "aliases": [],
+   "kind": "cafe",
+   "location": "Kigali",
+   "description": "Small café with a relaxed feel and fresh food.",
+   "contact": null,
+   "priceRwf": 0,
+   "tags": [],
+   "source": "Tripadvisor, 2026"
+  },
+  {
    "name": "Peacock Cafe & Gardens",
+   "aliases": [],
    "kind": "cafe",
    "location": "Kiyovu, Kigali",
    "description": "Coffee shop and garden restaurant.",
    "contact": null,
+   "priceRwf": 0,
    "tags": [
+    "area:kiyovu",
     "garden"
    ],
    "source": "Hano"
   },
   {
    "name": "Java House Kigali Heights",
+   "aliases": [],
    "kind": "cafe",
    "location": "Kigali Heights, Kigali",
    "description": "East African chain, popular for breakfast.",
    "contact": null,
+   "priceRwf": 0,
    "tags": [
-    "breakfast"
+    "area:kimihurura",
+    "wifi"
    ],
    "source": "Wanderlog"
   },
   {
-   "name": "One Cup Coffee Shop",
-   "kind": "cafe",
+   "name": "Come Again Bar",
+   "aliases": [],
+   "kind": "restaurant",
    "location": "Kigali",
-   "description": "Coffee Shop of the Year at the 2026 Karisimbi Service Excellence Awards.",
+   "description": "Known for akabenz, roast pork to share with friends.",
    "contact": null,
+   "priceRwf": 0,
    "tags": [
-    "award"
+    "local",
+    "cheap",
+    "groups"
    ],
-   "source": "The New Times, November 2026"
+   "source": "Living in Kigali"
   },
   {
-   "name": "Chess Cafe Kigali",
-   "kind": "cafe",
-   "location": "Kigali",
-   "description": "Coffee with a game of chess.",
+   "name": "Fantastic Restaurant",
+   "aliases": [],
+   "kind": "restaurant",
+   "location": "City centre, Kigali",
+   "description": "Busy Rwandan buffet: beans, potatoes, salads and brochettes.",
    "contact": null,
+   "priceRwf": 0,
    "tags": [
-    "games"
+    "area:centre",
+    "local",
+    "cheap",
+    "buffet"
    ],
+   "source": "Living in Kigali"
+  },
+  {
+   "name": "Green Corner",
+   "aliases": [],
+   "kind": "restaurant",
+   "location": "Nyamirambo, Kigali",
+   "description": "Big grilled fish eaten with your hands. Come hungry and bring friends.",
+   "contact": null,
+   "priceRwf": 0,
+   "tags": [
+    "area:nyamirambo",
+    "local",
+    "groups"
+   ],
+   "source": "Wanderlog"
+  },
+  {
+   "name": "Macoco Resto",
+   "aliases": [],
+   "kind": "restaurant",
+   "location": "Nyamirambo, Kigali",
+   "description": "Neighbourhood place for goat and beef brochettes.",
+   "contact": null,
+   "priceRwf": 0,
+   "tags": [
+    "area:nyamirambo",
+    "local"
+   ],
+   "source": "NuttinTODO"
+  },
+  {
+   "name": "Café Nyakabanda",
+   "aliases": [],
+   "kind": "restaurant",
+   "location": "Nyamirambo, Kigali",
+   "description": "Brochettes at prices people praise.",
+   "contact": null,
+   "priceRwf": 0,
+   "tags": [
+    "area:nyamirambo",
+    "local",
+    "cheap"
+   ],
+   "source": "Kisimenti"
+  },
+  {
+   "name": "La Charbochette",
+   "aliases": [],
+   "kind": "restaurant",
+   "location": "Nyabugogo, Kigali",
+   "description": "Brochettes at prices people praise.",
+   "contact": null,
+   "priceRwf": 0,
+   "tags": [
+    "area:centre",
+    "local",
+    "cheap"
+   ],
+   "source": "Kisimenti"
+  },
+  {
+   "name": "Tamu Tamu Restaurant",
+   "aliases": [],
+   "kind": "restaurant",
+   "location": "Kiyovu, Kigali",
+   "description": "Small place for brochettes, stews and a cheap lunch. Service can be slow.",
+   "contact": null,
+   "priceRwf": 0,
+   "tags": [
+    "area:kiyovu",
+    "local",
+    "cheap"
+   ],
+   "source": "Kisimenti"
+  },
+  {
+   "name": "Kimironko Market Grills",
+   "aliases": [],
+   "kind": "restaurant",
+   "location": "Kimironko, Kigali",
+   "description": "Rows of grills with goat brochettes and roast plantain, best after 6 in the evening.",
+   "contact": null,
+   "priceRwf": 0,
+   "tags": [
+    "area:kimironko",
+    "local",
+    "cheap",
+    "evening-only"
+   ],
+   "source": "Things To Do In Kigali"
+  },
+  {
+   "name": "Chez Lando Brochettes",
+   "aliases": [],
+   "kind": "restaurant",
+   "location": "Hotel Chez Lando, Remera, Kigali",
+   "description": "Long-time favourite for brochettes and grilled fish.",
+   "contact": null,
+   "priceRwf": 0,
+   "tags": [
+    "area:remera",
+    "local",
+    "groups"
+   ],
+   "source": "Seerwanda"
+  },
+  {
+   "name": "Bunz",
+   "aliases": [],
+   "kind": "restaurant",
+   "location": "Kigali Business Centre, KN 5 Rd, Kigali",
+   "description": "Good-value food and coffee, fine for families.",
+   "contact": null,
+   "priceRwf": 0,
+   "tags": [
+    "area:kimihurura",
+    "cheap"
+   ],
+   "source": "Kisimenti"
+  },
+  {
+   "name": "Bicu Lounge",
+   "aliases": [],
+   "kind": "restaurant",
+   "location": "Kimihurura, Kigali",
+   "description": "Food with live music, trivia and karaoke nights.",
+   "contact": null,
+   "priceRwf": 0,
+   "tags": [
+    "area:kimihurura",
+    "evening-only",
+    "music"
+   ],
+   "source": "SoberLife Rwanda"
+  },
+  {
+   "name": "Repub Lounge",
+   "aliases": [],
+   "kind": "restaurant",
+   "location": "16 KG 674 St, Kimihurura, Kigali",
+   "description": "African dishes to share. One guide puts it at about RWF 15,000 a person.",
+   "contact": "+250 788 388 333",
+   "priceRwf": 0,
+   "tags": [
+    "area:kimihurura",
+    "groups",
+    "evening-only"
+   ],
+   "source": "Your Next Destination; Tripadvisor"
+  },
+  {
+   "name": "Luma & Lua",
+   "aliases": [],
+   "kind": "restaurant",
+   "location": "Kisimenti, Remera, Kigali",
+   "description": "Mediterranean food, good for groups.",
+   "contact": null,
+   "priceRwf": 0,
+   "tags": [
+    "area:remera",
+    "groups"
+   ],
+   "source": "The Scribs and Nibs"
+  },
+  {
+   "name": "Khana Khazana",
+   "aliases": [],
+   "kind": "restaurant",
+   "location": "Kigali",
+   "description": "Indian food.",
+   "contact": null,
+   "priceRwf": 0,
+   "tags": [],
+   "source": "NuttinTODO; Trip.com"
+  },
+  {
+   "name": "Filini Restaurant & Bar",
+   "aliases": [],
+   "kind": "restaurant",
+   "location": "Kigali",
+   "description": "Italian food and pizza.",
+   "contact": null,
+   "priceRwf": 0,
+   "tags": [],
    "source": "Tripadvisor, 2026"
   },
   {
    "name": "Kultura Flavours of Asia",
+   "aliases": [],
    "kind": "restaurant",
    "location": "Kigali",
    "description": "Asian food. Restaurant of the Year at the Rwanda Tourism Awards 2026.",
    "contact": null,
+   "priceRwf": 0,
+   "tags": [],
+   "source": "The New Times, November 2026"
+  },
+  {
+   "name": "Pili Pili",
+   "aliases": [],
+   "kind": "restaurant",
+   "location": "Kigali",
+   "description": "Bar of the Year at the Rwanda Tourism Awards 2026.",
+   "contact": null,
+   "priceRwf": 0,
    "tags": [
-    "award"
+    "evening-only",
+    "music"
    ],
    "source": "The New Times, November 2026"
   },
   {
+   "name": "Poivre Noir",
+   "aliases": [],
+   "kind": "restaurant",
+   "location": "Kigali",
+   "description": "Small French bistro. Reserving ahead is a good idea.",
+   "contact": null,
+   "priceRwf": 0,
+   "tags": [
+    "upscale"
+   ],
+   "source": "Wanderlog"
+  },
+  {
    "name": "Ruä",
+   "aliases": [],
    "kind": "restaurant",
    "location": "KG 668 St, Kimihurura, Kigali",
-   "description": "Modern Rwandan plates in the evening. On the Condé Nast Traveler Hot List 2025.",
+   "description": "Modern Rwandan plates in the evening.",
    "contact": null,
+   "priceRwf": 0,
    "tags": [
-    "award",
-    "dinner"
+    "area:kimihurura",
+    "upscale",
+    "evening-only"
    ],
    "source": "Restaurants for Kings"
   },
   {
    "name": "Meza Malonga",
+   "aliases": [],
    "kind": "restaurant",
    "location": "Kigali",
-   "description": "Chef Dieuveil Malonga's tasting menu of about ten courses. Booking only, dinner Wednesday to Saturday.",
+   "description": "Tasting menu of about ten courses. Booking only, dinner Wednesday to Saturday.",
    "contact": null,
+   "priceRwf": 0,
    "tags": [
-    "fine-dining",
-    "dinner"
+    "upscale",
+    "evening-only"
    ],
    "source": "Restaurants for Kings"
-  },
+  }
+ ],
+ "things": [
   {
-   "name": "Repub Lounge",
-   "kind": "restaurant",
-   "location": "16 KG 674 St, Kigali",
-   "description": "African dishes to share.",
-   "contact": "+250 788 388 333",
-   "tags": [
-    "dinner"
-   ],
-   "source": "Tripadvisor; Wanderlog"
-  },
-  {
-   "name": "Filini Restaurant & Bar",
-   "kind": "restaurant",
-   "location": "Kigali",
-   "description": "Italian food and pizza.",
+   "name": "Nyandungu Eco-Park",
+   "location": "Nyandungu, Kigali",
+   "description": "Walk or cycle through a restored wetland full of birds. Rwandans pay RWF 2,000, other Africans RWF 5,000 and visitors from elsewhere RWF 20,000. Open about 6 am to 6 pm.",
    "contact": null,
+   "priceRwf": 2000,
    "tags": [
-    "dinner"
+    "area:airport",
+    "outdoors",
+    "chill"
    ],
-   "source": "Tripadvisor, 2026"
+   "source": "Kigali Stays, November 2026",
+   "tiers": [
+    {
+     "audience": "rwandan_citizen",
+     "currency": "RWF",
+     "adult": 2000
+    },
+    {
+     "audience": "african_citizen_other_than_eac",
+     "currency": "RWF",
+     "adult": 5000
+    },
+    {
+     "audience": "east_african_citizen",
+     "currency": "RWF",
+     "adult": 5000
+    },
+    {
+     "audience": "international_visitor",
+     "currency": "RWF",
+     "adult": 20000
+    }
+   ]
   },
   {
-   "name": "Poivre Noir",
-   "kind": "restaurant",
-   "location": "Kigali",
-   "description": "Small French bistro. Reserving ahead is a good idea.",
+   "name": "Climb Mount Kigali",
+   "location": "Trail starts in Nyamirambo, Kigali",
+   "description": "Forest walk to a view over the whole city. Two to three hours there and back.",
    "contact": null,
+   "priceRwf": 0,
    "tags": [
-    "dinner"
+    "area:nyamirambo",
+    "outdoors",
+    "free"
    ],
-   "source": "Wanderlog"
+   "source": "SoberLife Rwanda"
   },
   {
-   "name": "Khana Khazana",
-   "kind": "restaurant",
-   "location": "Kigali",
-   "description": "Indian food.",
+   "name": "Imbuga City Walk",
+   "location": "City centre, Kigali",
+   "description": "Car-free street in town for walking, sitting and meeting people. Open late.",
    "contact": null,
+   "priceRwf": 0,
    "tags": [
-    "dinner"
+    "area:centre",
+    "chill",
+    "fun",
+    "free",
+    "evening"
    ],
-   "source": "Lucalvry, 2026; Trip.com"
+   "source": "SoberLife Rwanda"
   },
   {
-   "name": "Luma & Lua",
-   "kind": "restaurant",
-   "location": "Kigali",
-   "description": "New Mediterranean restaurant that suits large groups.",
+   "name": "Kimironko Market",
+   "location": "KG 153 St, Kimironko, Kigali",
+   "description": "Fruit, fabric and tailors in the city's busiest market. Free to look around, and prices are for bargaining.",
    "contact": null,
+   "priceRwf": 0,
    "tags": [
-    "new",
-    "groups"
+    "area:kimironko",
+    "culture",
+    "fun",
+    "free"
    ],
-   "source": "TikTok reviews, July 2026"
+   "source": "Kigali Stays, November 2026"
   },
   {
-   "name": "Pili Pili",
-   "kind": "restaurant",
-   "location": "Kigali",
-   "description": "Bar of the Year at the Rwanda Tourism Awards 2026.",
+   "name": "Walk around Nyamirambo",
+   "location": "Nyamirambo, Kigali",
+   "description": "Kigali's oldest and liveliest neighbourhood: small shops, barbers and street food.",
    "contact": null,
+   "priceRwf": 0,
    "tags": [
-    "award",
-    "nightlife"
+    "area:nyamirambo",
+    "culture",
+    "chill",
+    "free"
    ],
-   "source": "The New Times, November 2026"
+   "source": "Things To Do In Kigali"
+  },
+  {
+   "name": "Nyamirambo Women's Center",
+   "location": "Nyamirambo, Kigali",
+   "description": "Neighbourhood walks and cooking classes led by local women. Book ahead.",
+   "contact": null,
+   "priceRwf": 0,
+   "tags": [
+    "area:nyamirambo",
+    "culture",
+    "book-ahead"
+   ],
+   "source": "SoberLife Rwanda; Mukuru Valley Safaris"
+  },
+  {
+   "name": "Kigali Public Library",
+   "location": "Kacyiru, Kigali",
+   "description": "Quiet reading rooms with free wifi, and a café on the roof.",
+   "contact": null,
+   "priceRwf": 0,
+   "tags": [
+    "area:kacyiru",
+    "chill",
+    "free"
+   ],
+   "source": "SoberLife Rwanda"
+  },
+  {
+   "name": "Inema Arts Center",
+   "location": "Kacyiru, Kigali",
+   "description": "See Rwandan artists' work and sometimes the artists too. Free to visit.",
+   "contact": null,
+   "priceRwf": 0,
+   "tags": [
+    "area:kacyiru",
+    "culture",
+    "free"
+   ],
+   "source": "Kigali Stays, November 2026; SoberLife Rwanda"
+  },
+  {
+   "name": "Niyo Arts Center",
+   "location": "Kacyiru, Kigali",
+   "description": "Gallery with a café and live drumming. Free to look around.",
+   "contact": null,
+   "priceRwf": 0,
+   "tags": [
+    "area:kacyiru",
+    "culture",
+    "free",
+    "evening"
+   ],
+   "source": "SoberLife Rwanda; Mukuru Valley Safaris"
+  },
+  {
+   "name": "Painting class at Kalpho Art Center",
+   "location": "Kacyiru, Kigali",
+   "description": "Paint something yourself. The class was listed at RWF 15,000.",
+   "contact": null,
+   "priceRwf": 15000,
+   "tags": [
+    "area:kacyiru",
+    "culture",
+    "fun",
+    "book-ahead"
+   ],
+   "source": "SoberLife Rwanda"
+  },
+  {
+   "name": "Open mic at Inkingi Arts Space",
+   "location": "Kacyiru, Kigali",
+   "description": "Saturday night open mic: poetry, music and whoever is brave enough.",
+   "contact": null,
+   "priceRwf": 0,
+   "tags": [
+    "area:kacyiru",
+    "culture",
+    "fun",
+    "evening-only",
+    "days:6"
+   ],
+   "source": "SoberLife Rwanda"
+  },
+  {
+   "name": "Kigali Universe",
+   "location": "City centre, Kigali",
+   "description": "Rooftop with basketball, bowling, table tennis, pool and video games.",
+   "contact": null,
+   "priceRwf": 0,
+   "tags": [
+    "area:centre",
+    "fun",
+    "evening"
+   ],
+   "source": "SoberLife Rwanda; Mukuru Valley Safaris"
+  },
+  {
+   "name": "Bowling at Mamba",
+   "location": "Kimihurura, Kigali",
+   "description": "Bowling and swimming, good with a group of friends.",
+   "contact": null,
+   "priceRwf": 0,
+   "tags": [
+    "area:kimihurura",
+    "fun",
+    "evening"
+   ],
+   "source": "Tripadvisor"
+  },
+  {
+   "name": "Century Cinema",
+   "location": "Kigali Heights, Kigali",
+   "description": "Watch a film. Check what is showing before you go.",
+   "contact": null,
+   "priceRwf": 0,
+   "tags": [
+    "area:kimihurura",
+    "fun",
+    "evening"
+   ],
+   "source": "Mukuru Valley Safaris; Tripadvisor"
+  },
+  {
+   "name": "Pool day at Rubangura Apartments",
+   "location": "Kimihurura, Kigali",
+   "description": "Swim without staying the night. A day visit was RWF 5,000.",
+   "contact": null,
+   "priceRwf": 5000,
+   "tags": [
+    "area:kimihurura",
+    "chill",
+    "fun"
+   ],
+   "source": "The Scribs and Nibs"
+  },
+  {
+   "name": "Francophone Cultural Centre",
+   "location": "Rugando, Kigali",
+   "description": "Library, gaming room and small bistro, with regular events.",
+   "contact": null,
+   "priceRwf": 0,
+   "tags": [
+    "area:kimihurura",
+    "culture",
+    "fun"
+   ],
+   "source": "SoberLife Rwanda"
+  },
+  {
+   "name": "Patchwork Used Books",
+   "location": "Rukiri, Remera, Kigali",
+   "description": "More than 8,000 second-hand books and a café. Open Thursday to Sunday.",
+   "contact": null,
+   "priceRwf": 0,
+   "tags": [
+    "area:remera",
+    "chill",
+    "free",
+    "days:4,5,6,0"
+   ],
+   "source": "SoberLife Rwanda"
+  },
+  {
+   "name": "Juru Park",
+   "location": "Rebero, Kigali",
+   "description": "Hilltop café and gardens with one of the widest views of the city.",
+   "contact": null,
+   "priceRwf": 0,
+   "tags": [
+    "outdoors",
+    "chill"
+   ],
+   "source": "SoberLife Rwanda"
+  },
+  {
+   "name": "Green Park Gahanga",
+   "location": "Gahanga, Kigali",
+   "description": "Sports park with mountain bike trails.",
+   "contact": null,
+   "priceRwf": 0,
+   "tags": [
+    "outdoors",
+    "fun"
+   ],
+   "source": "SoberLife Rwanda"
+  },
+  {
+   "name": "Fazenda Sengha",
+   "location": "Rusororo, Kigali",
+   "description": "Farm about 20 minutes out of town with cycling, horse riding and quad bikes. Ask for prices.",
+   "contact": null,
+   "priceRwf": 0,
+   "tags": [
+    "outdoors",
+    "fun"
+   ],
+   "source": "Mukuru Valley Safaris"
+  },
+  {
+   "name": "Car Free Day",
+   "location": "Across the city, Kigali",
+   "description": "Main roads close to cars from 7 to 11 on the first and third Sunday morning. Walk, run or cycle.",
+   "contact": null,
+   "priceRwf": 0,
+   "tags": [
+    "outdoors",
+    "fun",
+    "free",
+    "car-free-day"
+   ],
+   "source": "Mukuru Valley Safaris; Kigali Stays, November 2026"
+  },
+  {
+   "name": "Kandt House Museum",
+   "location": "Nyarugenge, Kigali",
+   "description": "Old Kigali and nature in a house from 1907. Residents pay RWF 4,000 and visitors RWF 15,000.",
+   "contact": null,
+   "priceRwf": 4000,
+   "tags": [
+    "area:centre",
+    "culture"
+   ],
+   "source": "Kigali Stays, November 2026",
+   "tiers": [
+    {
+     "audience": "rwandan_citizen",
+     "currency": "RWF",
+     "adult": 4000
+    },
+    {
+     "audience": "foreign_resident_in_rwanda",
+     "currency": "RWF",
+     "adult": 4000
+    },
+    {
+     "audience": "international_visitor",
+     "currency": "RWF",
+     "adult": 15000
+    }
+   ]
+  },
+  {
+   "name": "Rwanda Art Museum",
+   "location": "Kanombe, Kigali",
+   "description": "Art inside the former presidential palace. Residents pay RWF 4,000 and visitors RWF 15,000.",
+   "contact": null,
+   "priceRwf": 4000,
+   "tags": [
+    "area:airport",
+    "culture"
+   ],
+   "source": "Kigali Stays, November 2026",
+   "tiers": [
+    {
+     "audience": "rwandan_citizen",
+     "currency": "RWF",
+     "adult": 4000
+    },
+    {
+     "audience": "foreign_resident_in_rwanda",
+     "currency": "RWF",
+     "adult": 4000
+    },
+    {
+     "audience": "international_visitor",
+     "currency": "RWF",
+     "adult": 15000
+    }
+   ]
   }
  ]
 }

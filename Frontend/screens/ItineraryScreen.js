@@ -22,6 +22,7 @@ import apiService from '../services/api';
 import { useCurrency } from '../context/CurrencyContext';
 import useAppReloadRefresh from '../hooks/useAppReloadRefresh';
 import BookStayButton from '../components/BookStayButton';
+import DayOutCard from '../components/DayOutCard';
 import { getStayForHotel } from '../utils/stay';
 
 const INTERESTS = [
@@ -421,6 +422,8 @@ export default function ItineraryScreen({ navigation }) {
           />
         }
       >
+        <DayOutCard style={styles.dayOut} />
+
         {/* Header */}
         <View style={styles.plannerHero}>
           <View style={styles.plannerHeroTop}>
@@ -850,6 +853,7 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: '#F6F9FA' },
 
   // Form
+  dayOut: { marginHorizontal: 0, marginTop: 0, marginBottom: 14 },
   formContainer: { padding: 16, paddingBottom: 40, backgroundColor: '#F6F9FA' },
   plannerHero: {
     backgroundColor: '#FFFFFF',

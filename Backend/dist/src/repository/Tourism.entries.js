@@ -159,9 +159,10 @@ const getEntryPriceUSD = (entry) => {
 };
 // Nobody gives hotel nights, transport or permits away: no price there means we don't know it.
 const isPriceUnknown = (entry) => {
-    var _a;
+    var _a, _b;
     return getEntryPriceUSD(entry) === 0 &&
-        (['accommodation', 'transport', 'permit'].includes(entry.category) || !!((_a = entry.tags) === null || _a === void 0 ? void 0 : _a.includes('food-and-drink')));
+        (['accommodation', 'transport', 'permit'].includes(entry.category) || !!((_a = entry.tags) === null || _a === void 0 ? void 0 : _a.includes('food-and-drink')) ||
+            (!!((_b = entry.tags) === null || _b === void 0 ? void 0 : _b.includes('day-out')) && !entry.tags.includes('free')));
 };
 const formatEntryPrice = (entry, currency) => {
     const entryPriceUSD = getEntryPriceUSD(entry);
@@ -615,7 +616,7 @@ class TourismRepository {
                 });
                 const relevantEntries = selectRelevantEntries(allEntries, normalizedInterests, budgetProfile, requestedDays, bookableIds);
                 // Build context from database (RAG)
-                const context = relevantEntries.map(e => `[${e.category.toUpperCase()}] ${e.name} | ${e.location || 'Rwanda'} | ${truncate(e.description)} | Price: ${formatEntryPrice(e, preferredCurrency)} | Contact: ${e.bookingContact || 'N/A'}${bookableIds.has(e.id) ? ' | BOOKABLE IN APP' : ''} | Tags: ${(e.tags || []).join(', ')}`).join('\n');
+                const context = relevantEntries.map(e => `[${e.category.toUpperCase()}] ${e.name} | ${e.location || 'Rwanda'} | ${truncate(e.description)} | Price: ${formatEntryPrice(e, preferredCurrency)} | Contact: ${e.bookingContact || 'N/A'}${bookableIds.has(e.id) ? ' | BOOKABLE IN APP' : ''} | Tags: ${(e.tags || []).filter((tag) => !tag.includes(':')).join(', ')}`).join('\n');
                 const prompt = `You are a Rwanda travel expert. Using ONLY the verified Rwanda tourism data below, create a complete but concise ${requestedDays}-day itinerary.
 
 VERIFIED RWANDA TOURISM DATA:

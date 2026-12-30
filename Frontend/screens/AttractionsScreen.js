@@ -17,6 +17,7 @@ import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import apiService from '../services/api';
 import { useCurrency } from '../context/CurrencyContext';
 import { getContactAction, openContact } from '../utils/contact';
+import { getBlurb } from '../utils/dayOut';
 
 const CATEGORIES = [
   { key: '', label: 'All', icon: 'globe-outline' },
@@ -116,6 +117,8 @@ export default function AttractionsScreen({ route }) {
     if (priceRWF > 0) return formatPrice(priceRWF, 'RWF');
     if (isFood(entry)) return entry.tags.includes('cafe') ? 'Café' : 'Restaurant';
     // No price on record is not the same as free.
+    if (entry.tags?.includes('free')) return 'Free';
+    if (entry.tags?.includes('day-out')) return 'Ask for price';
     return ['attraction', 'activity'].includes(entry.category) ? 'No listed fee' : 'Ask for price';
   };
 
@@ -127,7 +130,7 @@ export default function AttractionsScreen({ route }) {
             {isFood(item) ? 'food & drink' : item.category}
           </Text>
         </View>
-        <Text style={[styles.price, getEntryPriceValue(item) === 'No listed fee' && styles.freePrice]}>
+        <Text style={[styles.price, ['Free', 'No listed fee'].includes(getEntryPriceValue(item)) && styles.freePrice]}>
           {getEntryPriceValue(item)}
         </Text>
       </View>
@@ -136,7 +139,7 @@ export default function AttractionsScreen({ route }) {
         <Ionicons name="location-outline" size={13} color="#888" />
         <Text style={styles.locationText}>{item.location}</Text>
       </View>
-      <Text style={styles.cardDesc} numberOfLines={2}>{item.description}</Text>
+      <Text style={styles.cardDesc} numberOfLines={2}>{getBlurb(item)}</Text>
     </TouchableOpacity>
   );
 
