@@ -6,24 +6,18 @@ import { useCurrency } from "../context/CurrencyContext";
 
 const TrendingPlaces = ({ item, onPress }) => {
   const { formatPrice } = useCurrency();
-  // Calculate discount percentage if we have both prices
-  const originalPrice = item.originalPrice || 389;
-  const currentPrice = item.price || 150;
-  const discountPercentage = Math.round(((originalPrice - currentPrice) / originalPrice) * 100);
-  
+  const originalPrice = Number(item.roomFee);
+  const currentPrice = Number(item.dealPrice);
+  const discountPercentage = Math.round(Number(item.discountPercentage));
+
   return (
     <TouchableOpacity style={styles.container} onPress={onPress} activeOpacity={0.9}>
       <View style={styles.imageContainer}>
-        <Image source={item.img} style={styles.img} />
+        {!!item.image && <Image source={{ uri: item.image }} style={styles.img} />}
         <LinearGradient
           colors={['transparent', 'rgba(0,0,0,0.7)']}
           style={styles.imageDarkOverlay}
         />
-        <View style={styles.ratingContainer}>
-          <MaterialIcons name="star" size={16} color="#FFD700" />
-          <Text style={styles.ratingText}>{item.rating || '4.6'}</Text>
-        </View>
-        
         {discountPercentage > 0 && (
           <View style={styles.discountBadge}>
             <Text style={styles.discountText}>-{discountPercentage}%</Text>
@@ -33,21 +27,21 @@ const TrendingPlaces = ({ item, onPress }) => {
 
       <View style={styles.contentContainer}>
         <Text style={styles.nameText} numberOfLines={1}>
-          {item.name}
+          {item.hotelName}
         </Text>
         
         <View style={styles.locationContainer}>
           <MaterialIcons name="location-on" size={14} color="#666" />
           <Text style={styles.locationText} numberOfLines={1}>
-            {item.location || "Volcano In East"}
+            {item.city}
           </Text>
         </View>
 
         {/* Prominent discount display */}
         <View style={styles.priceComparison}>
-          <Text style={styles.originalPrice}>{formatPrice(originalPrice, 'USD')}</Text>
+          <Text style={styles.originalPrice}>{formatPrice(originalPrice, item.currency)}</Text>
           <View style={styles.savingsPill}>
-            <Text style={styles.savingsText}>Save {formatPrice(originalPrice - currentPrice, 'USD')}</Text>
+            <Text style={styles.savingsText}>Save {formatPrice(originalPrice - currentPrice, item.currency)}</Text>
           </View>
         </View>
 
@@ -55,13 +49,13 @@ const TrendingPlaces = ({ item, onPress }) => {
           <View>
             <Text style={styles.startFromText}>Start From</Text>
             <Text style={styles.priceText}>
-              {formatPrice(currentPrice, 'USD')}<Text style={styles.perNightText}>/Night</Text>
+              {formatPrice(currentPrice, item.currency)}<Text style={styles.perNightText}>/Night</Text>
             </Text>
           </View>
           
-          <TouchableOpacity style={styles.visitButton}>
+          <View style={styles.visitButton}>
             <Text style={styles.visitButtonText}>VISIT</Text>
-          </TouchableOpacity>
+          </View>
         </View>
       </View>
     </TouchableOpacity>

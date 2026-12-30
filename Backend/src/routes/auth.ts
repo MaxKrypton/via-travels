@@ -38,6 +38,8 @@ Router.post('/forgot-password', authRateLimit, async (req: Request, res: Respons
   authService.forgotPassword(req, res);
 });
 
+Router.get('/reset-password/:resetToken', (req: Request, res: Response) => authService.resetPasswordPage(req, res));
+
 Router.post('/reset-password/:resetToken', authRateLimit, async (req: Request, res: Response) => {
   authService.resetPassword(req, res);
 });

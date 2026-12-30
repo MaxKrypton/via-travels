@@ -61,6 +61,8 @@ export interface Invoice {
 
   // Payment
   subtotal: string;
+  discount: string;
+  service_fee: string;
   tax: string;
   total: string;
   currency: string;
@@ -107,7 +109,7 @@ export class BookingRepository {
       // Filter by status if provided
       let filteredResults = results;
       if (status === 'upcoming') {
-        filteredResults = results.filter(b => new Date(b.check_in_date) > now && !b.cancelled);
+        filteredResults = results.filter(b => new Date(b.check_out_date) > now && !b.cancelled);
       } else if (status === 'completed') {
         filteredResults = results.filter(b => new Date(b.check_out_date) < now && !b.cancelled);
       } else if (status === 'cancelled') {
@@ -163,7 +165,8 @@ export class BookingRepository {
         .where(
           and(
             eq(bookings.user_id, userId),
-            gte(bookings.check_in_date, now),
+            // Until check-out, so a guest can still find the booking during the stay.
+            gte(bookings.check_out_date, now),
             eq(bookings.cancelled, false)
           )
         )
@@ -348,7 +351,10 @@ export class BookingRepository {
       );
       const subtotal = parseFloat(booking.subtotal || '') || roomSubtotal || bookingTotal;
       const tax = parseFloat(booking.tax_total || '') || 0;
+      const serviceFee = parseFloat(booking.service_fee_total || '') || 0;
       const total = bookingTotal;
+      // Whatever the other lines do not explain is the discount the guest got.
+      const discount = Math.max(0, subtotal + serviceFee + tax - total);
 
       // Generate invoice number
       const invoiceNumber = `INV-${booking.id.substring(0, 8).toUpperCase()}-${new Date().getFullYear()}`;
@@ -388,6 +394,8 @@ export class BookingRepository {
 
         // Payment
         subtotal: subtotal.toFixed(2),
+        discount: discount.toFixed(2),
+        service_fee: serviceFee.toFixed(2),
         tax: tax.toFixed(2),
         total: total.toFixed(2),
         currency: booking.currency,

@@ -113,7 +113,9 @@ class ApiService {
 
   // ============= ROOMS =============
   rooms = {
-    getByHotelId: (hotelId) => this.client.get(`/hotels/rooms/${hotelId}`),
+    // Pass dates to learn how many rooms are free for that stay.
+    getByHotelId: (hotelId, dates) =>
+      this.client.get(`/hotels/rooms/${hotelId}`, { params: dates }),
     
     getSpecific: (hotelId, roomTypeId) => 
       this.client.get(`/hotels/rooms/${hotelId}/${roomTypeId}`),
@@ -305,6 +307,14 @@ class ApiService {
     
     incrementViews: (videoId) => 
       this.client.patch(`/content/videos/${videoId}/views`),
+
+    like: (videoId) => this.client.post(`/content/videos/${videoId}/like`),
+
+    unlike: (videoId) => this.client.post(`/content/videos/${videoId}/unlike`),
+
+    save: (videoId) => this.client.post(`/content/videos/${videoId}/save`),
+
+    unsave: (videoId) => this.client.post(`/content/videos/${videoId}/unsave`),
   };
 
   // ============= COMPLAINTS =============

@@ -18,6 +18,8 @@ import AuthContext from "../context/AuthContext";
 import { useCurrency } from "../context/CurrencyContext";
 import apiService from "../services/api";
 
+const CHECK_EVERY_MS = 6000;
+
 const PaymentScreen = ({ route, navigation }) => {
   const { grandTotal, bookingData, bookingId } = route.params;
   const { authToken, isAuthenticated } = useContext(AuthContext);
@@ -26,16 +28,15 @@ const PaymentScreen = ({ route, navigation }) => {
     bookingData?.currency || bookingData?.rooms?.[0]?.currency || "RWF";
 
   const [loading, setLoading] = useState(false);
-  const [checkoutUrl, setCheckoutUrl] = useState(
-    bookingData?.checkout_url || null,
-  );
-  const [txRef, setTxRef] = useState(bookingData?.tx_ref || null);
+  const checkoutUrl = bookingData?.checkout_url || null;
+  const txRef = bookingData?.tx_ref || null;
   const [showWebView, setShowWebView] = useState(false);
   const [paymentStatus, setPaymentStatus] = useState("pending");
-  const [pollingInterval, setPollingInterval] = useState(null);
   const [hasOpenedPaymentLink, setHasOpenedPaymentLink] = useState(false);
   const [isOpeningLink, setIsOpeningLink] = useState(false);
   const appState = useRef(AppState.currentState);
+  const isChecking = useRef(false);
+  const isDone = useRef(false);
 
   // Check authentication on mount
   useEffect(() => {
@@ -69,24 +70,13 @@ const PaymentScreen = ({ route, navigation }) => {
     }
   }, [checkoutUrl, isAuthenticated, hasOpenedPaymentLink]);
 
-  // Poll for payment status while this screen is open.
+  // Ask the server whether the money has arrived while this screen is open.
   useEffect(() => {
-    let interval;
+    if (!bookingId || paymentStatus !== "pending") return undefined;
 
-    if (txRef && paymentStatus === "pending") {
-      interval = setInterval(() => {
-        checkPaymentStatus();
-      }, 5000); // Check every 5 seconds
-
-      setPollingInterval(interval);
-    }
-
-    return () => {
-      if (interval) {
-        clearInterval(interval);
-      }
-    };
-  }, [txRef, paymentStatus]);
+    const interval = setInterval(() => checkPaymentStatus(), CHECK_EVERY_MS);
+    return () => clearInterval(interval);
+  }, [bookingId, paymentStatus]);
 
   // When the user returns from the browser/payment app, verify immediately.
   useEffect(() => {
@@ -94,7 +84,6 @@ const PaymentScreen = ({ route, navigation }) => {
       if (
         appState.current.match(/inactive|background/) &&
         nextAppState === "active" &&
-        txRef &&
         paymentStatus === "pending"
       ) {
         checkPaymentStatus();
@@ -104,7 +93,7 @@ const PaymentScreen = ({ route, navigation }) => {
     });
 
     return () => subscription.remove();
-  }, [txRef, paymentStatus]);
+  }, [bookingId, paymentStatus]);
 
   const openPaymentLink = async () => {
     if (!checkoutUrl) {
@@ -139,82 +128,37 @@ const PaymentScreen = ({ route, navigation }) => {
     }
   };
 
+  // The server asks Flutterwave and confirms the booking in the same step.
   const checkPaymentStatus = async (showErrors = false) => {
-    if (!txRef || !authToken) return false;
+    if (!bookingId || !authToken || isDone.current) return false;
+    if (isChecking.current) return false;
 
+    isChecking.current = true;
     try {
-      apiService.setAuthToken(authToken);
-      const response = await apiService.payments.verify(txRef);
+      const response = await apiService.bookings.verifyPayment(bookingId);
+      if (response.data.status !== 200 || isDone.current) return false;
 
-      if (
-        response.data.status === 200 ||
-        response.data.message?.includes("success")
-      ) {
-        setPaymentStatus("completed");
-        setShowWebView(false);
-
-        // Clear polling
-        if (pollingInterval) {
-          clearInterval(pollingInterval);
-        }
-
-        // Verify the booking payment
-        if (bookingId) {
-          await verifyBookingPayment();
-        } else {
-          showSuccessAndNavigate();
-        }
-
-        return true;
-      }
-
-      if (showErrors) {
-        Alert.alert(
-          "Payment Not Confirmed",
-          response.data.message ||
-            "We could not confirm the payment yet. Please complete payment and try again.",
-        );
-      }
-
-      return false;
+      isDone.current = true;
+      setPaymentStatus("completed");
+      setShowWebView(false);
+      showSuccessAndNavigate();
+      return true;
     } catch (error) {
-      console.error("Payment status check error:", error);
+      // "Not paid yet" arrives here too, so only speak up when the person asked.
       if (showErrors) {
         Alert.alert(
           "Payment Not Confirmed",
           error.response?.data?.message ||
-            "We could not confirm the payment yet. Please complete payment and try again.",
+            "We could not confirm the payment yet. If you have just paid, wait a minute and check again.",
         );
       }
       return false;
+    } finally {
+      isChecking.current = false;
     }
   };
 
-  const verifyBookingPayment = async () => {
-    try {
-      apiService.setAuthToken(authToken);
-      const response = await apiService.bookings.verifyPayment(bookingId);
-
-      if (response.data.status === 200) {
-        showSuccessAndNavigate(response.data.data);
-      } else {
-        Alert.alert(
-          "Verification Issue",
-          response.data.message || "Payment verified but booking update failed",
-        );
-        navigation.navigate("Bookings");
-      }
-    } catch (error) {
-      console.error("Booking verification error:", error);
-      Alert.alert(
-        "Success",
-        "Payment completed! Your booking will be confirmed shortly.",
-      );
-      navigation.navigate("Bookings");
-    }
-  };
-
-  const showSuccessAndNavigate = (bookingDetails) => {
+  const showSuccessAndNavigate = () => {
     Alert.alert(
       "🎉 Payment Successful!",
       "Your booking has been confirmed. Check your email for details.",
@@ -230,8 +174,6 @@ const PaymentScreen = ({ route, navigation }) => {
 
   const handleWebViewNavigationChange = (navState) => {
     const { url } = navState;
-
-    console.log("WebView navigation:", url);
 
     // Check if payment was completed
     if (url.includes("status=successful") || url.includes("payment/callback")) {
@@ -282,9 +224,6 @@ const PaymentScreen = ({ route, navigation }) => {
         {
           text: "Close",
           onPress: () => {
-            if (pollingInterval) {
-              clearInterval(pollingInterval);
-            }
             navigation.goBack();
           },
           style: "destructive",

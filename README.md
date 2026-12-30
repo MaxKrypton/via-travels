@@ -144,6 +144,8 @@ ANTHROPIC_API_KEY=replace_with_anthropic_api_key
 FLW_PUBLIC_KEY=replace_with_flutterwave_public_key
 FLW_SECRET_KEY=replace_with_flutterwave_secret_key
 FLW_ENCRYPTION_KEY=replace_with_flutterwave_encryption_key
+FLW_SECRET_HASH=choose_a_long_random_text
+PAYMENT_REDIRECT_URL=https://your-site.example/payment/callback
 FLUTTERWAVE_API_URL=https://api.flutterwave.com/v3/payments
 FLUTTERWAVE_PAYMENT_VERIFICATION_URL=https://api.flutterwave.com/v3/transactions
 
@@ -180,6 +182,11 @@ This uses:
 Backend/drizzle.config.ts
 Backend/src/utils/config/schema.ts
 ```
+
+An existing database also needs `Backend/migrations/0001-booking-integrity.up.sql`, once. It adds the
+booking, payment and commission tables. Back up the database first.
+
+To make a registered user a Via admin, run `npm run make-admin -- person@example.com`.
 
 If the migration fails, check:
 
@@ -461,10 +468,13 @@ Run frontend scripts from `Frontend`.
 | `AWS_REGION` | For uploads | S3 upload/streaming |
 | `AWS_BUCKET_NAME` | For uploads | S3 upload/streaming |
 | `ANTHROPIC_API_KEY` | For AI | Itinerary generation |
+| `ANTHROPIC_MODEL` | No | Planner model, `claude-sonnet-5-6` by default |
 | `FLW_PUBLIC_KEY` | For payments | Flutterwave checkout |
 | `FLW_SECRET_KEY` | For payments | Flutterwave checkout/verification |
 | `FLW_ENCRYPTION_KEY` | For payments | Flutterwave payment support |
 | `FLUTTERWAVE_API_URL` | For payments | Flutterwave API |
+| `FLW_SECRET_HASH` | For payments | Must equal the secret hash in Flutterwave > Settings > Webhooks. Without it, payments are only confirmed while the guest has the app open. The webhook address is `/api/v1/payment/webhook` |
+| `PAYMENT_REDIRECT_URL` | For payments | Page shown after payment |
 | `FLUTTERWAVE_PAYMENT_VERIFICATION_URL` | For payments | Payment verification |
 | `FROM_EMAIL` | For email | Sender email |
 | `Node_MailJet_APIKEY_PUBLIC` | For email | Mailjet |

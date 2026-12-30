@@ -187,10 +187,12 @@ export class HotelAuthenticationService {
         });
       }
 
+      const { access_password, ...hotelWithoutPassword } = hotel[0];
+
       return res.status(HttpStatusCodes.OK).json({
         success: true,
         data: {
-          hotel: hotel[0]
+          hotel: hotelWithoutPassword
         }
       });
 

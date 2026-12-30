@@ -21,6 +21,8 @@ import AuthContext from '../context/AuthContext';
 import apiService from '../services/api';
 import { useCurrency } from '../context/CurrencyContext';
 import useAppReloadRefresh from '../hooks/useAppReloadRefresh';
+import BookStayButton from '../components/BookStayButton';
+import { getStayForHotel } from '../utils/stay';
 
 const INTERESTS = [
   { label: 'Wildlife', icon: 'paw-outline' },
@@ -36,6 +38,14 @@ const INTERESTS = [
   { label: 'Hiking', icon: 'walk-outline' },
   { label: 'Lake Kivu', icon: 'boat-outline' },
   { label: 'Gorilla Trekking', icon: 'paw-outline' },
+];
+// Parks and permits cost different amounts depending on where a visitor is from.
+const TRAVELER_TYPES = [
+  { value: 'international', label: 'International visitor' },
+  { value: 'african', label: 'African, outside East Africa' },
+  { value: 'resident', label: 'Living in Rwanda' },
+  { value: 'eac', label: 'East African citizen' },
+  { value: 'rwandan', label: 'Rwandan' },
 ];
 const DAY_IN_MS = 24 * 60 * 60 * 1000;
 
@@ -55,6 +65,7 @@ export default function ItineraryScreen({ navigation }) {
   const [activeDatePicker, setActiveDatePicker] = useState(null);
   const [budget, setBudget] = useState('');
   const [groupSize, setGroupSize] = useState('2');
+  const [travelerType, setTravelerType] = useState('international');
   const [selectedInterests, setSelectedInterests] = useState(['Wildlife', 'Culture']);
 
   // Result state
@@ -164,6 +175,7 @@ export default function ItineraryScreen({ navigation }) {
         currency: selectedCurrency,
         groupSize: parseInt(groupSize) || 2,
         durationDays,
+        travelerType,
         interests: selectedInterests.map((i) => i.toLowerCase()),
       });
 
@@ -239,6 +251,14 @@ export default function ItineraryScreen({ navigation }) {
     if (!hotelId) return;
     setCurrentID?.(hotelId);
     navigation.navigate('Hotel Profile');
+  };
+
+  const bookHotel = (hotel, stay) => {
+    setCurrentID?.(hotel.id);
+    navigation.navigate('Booking', {
+      hotelId: hotel.id,
+      stay: { checkIn: stay?.checkIn, checkOut: stay?.checkOut, adults: parseInt(groupSize) || 1 },
+    });
   };
 
   // ── Render itinerary result ──────────────────────────────────────────────
@@ -371,6 +391,8 @@ export default function ItineraryScreen({ navigation }) {
                 <ItineraryHotelCard
                   key={hotel.id}
                   hotel={hotel}
+                  stay={getStayForHotel(hotel.days, startDate, getDurationDays())}
+                  onBook={bookHotel}
                   onCall={() => callHotel(hotel.businessContactMobile || hotel.businessMobile)}
                   onEmail={() => emailHotel(hotel.businessEmail, hotel.name)}
                   onOpenProfile={() => openHotelProfile(hotel.id)}
@@ -477,6 +499,27 @@ export default function ItineraryScreen({ navigation }) {
           </View>
         </FormSection>
 
+        {/* Traveler type */}
+        <FormSection icon="globe-outline" title="Who is travelling?">
+          <View style={styles.interestsGrid}>
+            {TRAVELER_TYPES.map((type) => {
+              const active = travelerType === type.value;
+              return (
+                <TouchableOpacity
+                  key={type.value}
+                  style={[styles.interestChip, active && styles.interestChipActive]}
+                  onPress={() => setTravelerType(type.value)}
+                >
+                  <Text style={[styles.interestText, active && styles.interestTextActive]}>{type.label}</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+          <Text style={styles.budgetHint}>
+            Park and permit prices depend on this. A gorilla permit costs far less for East Africans.
+          </Text>
+        </FormSection>
+
         {/* Budget */}
         <FormSection icon="wallet-outline" title="Budget">
           <View style={styles.budgetInputWrap}>
@@ -556,7 +599,7 @@ export default function ItineraryScreen({ navigation }) {
 
 // ── Small helper components ──────────────────────────────────────────────────
 
-const ItineraryHotelCard = ({ hotel, onCall, onEmail, onOpenProfile, onOpenVideo }) => {
+const ItineraryHotelCard = ({ hotel, stay, onBook, onCall, onEmail, onOpenProfile, onOpenVideo }) => {
   const photoMedia = (hotel.media || []).filter((media) => media.mediaType === 'photo');
   const primaryImage = photoMedia[0]?.url || hotel.media?.[0]?.url;
   const phoneNumber = hotel.businessContactMobile || hotel.businessMobile;
@@ -645,6 +688,8 @@ const ItineraryHotelCard = ({ hotel, onCall, onEmail, onOpenProfile, onOpenVideo
             </ScrollView>
           </View>
         )}
+
+        <BookStayButton hotel={hotel} stay={stay} onPress={() => onBook(hotel, stay)} />
 
         <View style={styles.hotelContactRow}>
           <TouchableOpacity

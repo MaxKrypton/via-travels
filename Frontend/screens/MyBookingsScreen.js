@@ -17,6 +17,7 @@ import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import FontAwesome5 from "@expo/vector-icons/FontAwesome5";
 import { useCurrency } from "../context/CurrencyContext";
 import apiService from "../services/api";
+import { countNights, fromDateKey } from "../utils/stay";
 
 const MyBookingsScreen = () => {
   const { authToken, isAuthenticated, logout } = useContext(AuthContext);
@@ -79,6 +80,36 @@ const MyBookingsScreen = () => {
     }
   };
 
+  const cancelBooking = async (booking) => {
+    try {
+      const response = await apiService.bookings.cancel(booking.id, "Cancelled by guest in the app");
+      Alert.alert("Booking Cancelled", response.data?.message || "Your booking was cancelled.");
+      fetchBookings();
+    } catch (error) {
+      Alert.alert(
+        "Could Not Cancel",
+        error.response?.data?.message || "Please try again in a moment.",
+      );
+    }
+  };
+
+  const confirmCancel = (booking) => {
+    Alert.alert(
+      "Cancel this booking?",
+      booking.payment_status === "completed"
+        ? `Your stay at ${booking.hotel_name} will be cancelled and the rooms given up. Our team checks refunds by hand, following the hotel's policy.`
+        : `Your rooms at ${booking.hotel_name} will be given up.`,
+      [
+        { text: "Keep Booking", style: "cancel" },
+        { text: "Cancel Booking", style: "destructive", onPress: () => cancelBooking(booking) },
+      ],
+    );
+  };
+
+  // A stay date is a calendar day, so it must not shift with the phone's time zone.
+  const formatStayDate = (value) =>
+    fromDateKey(value).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+
   const formatDate = (dateString) => {
     const date = new Date(dateString);
     return date.toLocaleDateString("en-US", {
@@ -104,7 +135,8 @@ const MyBookingsScreen = () => {
   };
 
   const renderBookingCard = (booking) => {
-    const isUpcoming = new Date(booking.check_in_date) > new Date();
+    const canCancel =
+      !booking.cancelled && countNights(new Date(), fromDateKey(booking.check_in_date)) > 0;
 
     return (
       <View key={booking.id} style={styles.bookingCard}>
@@ -134,14 +166,14 @@ const MyBookingsScreen = () => {
           <View style={styles.dateBox}>
             <Text style={styles.dateLabel}>Check-in</Text>
             <Text style={styles.dateText}>
-              {formatDate(booking.check_in_date)}
+              {formatStayDate(booking.check_in_date)}
             </Text>
           </View>
           <MaterialIcons name="arrow-forward" size={20} color="#8E8E93" />
           <View style={styles.dateBox}>
             <Text style={styles.dateLabel}>Check-out</Text>
             <Text style={styles.dateText}>
-              {formatDate(booking.check_out_date)}
+              {formatStayDate(booking.check_out_date)}
             </Text>
           </View>
         </View>
@@ -174,12 +206,10 @@ const MyBookingsScreen = () => {
             <Text style={styles.actionButtonText}>View Invoice</Text>
           </TouchableOpacity>
 
-          {isUpcoming && (
-            <TouchableOpacity style={[styles.actionButton, styles.primaryButton]}>
-              <MaterialIcons name="event" size={18} color="white" />
-              <Text style={[styles.actionButtonText, { color: "white" }]}>
-                Manage
-              </Text>
+          {canCancel && (
+            <TouchableOpacity style={styles.actionButton} onPress={() => confirmCancel(booking)}>
+              <MaterialIcons name="event-busy" size={18} color="#D32F2F" />
+              <Text style={[styles.actionButtonText, { color: "#D32F2F" }]}>Cancel Booking</Text>
             </TouchableOpacity>
           )}
         </View>
@@ -236,13 +266,13 @@ const MyBookingsScreen = () => {
                 <View style={styles.invoiceRow}>
                   <Text style={styles.invoiceText}>Check-in:</Text>
                   <Text style={styles.invoiceText}>
-                    {formatDate(selectedInvoice.check_in_date)}
+                    {formatStayDate(selectedInvoice.check_in_date)}
                   </Text>
                 </View>
                 <View style={styles.invoiceRow}>
                   <Text style={styles.invoiceText}>Check-out:</Text>
                   <Text style={styles.invoiceText}>
-                    {formatDate(selectedInvoice.check_out_date)}
+                    {formatStayDate(selectedInvoice.check_out_date)}
                   </Text>
                 </View>
                 <View style={styles.invoiceRow}>
@@ -283,8 +313,24 @@ const MyBookingsScreen = () => {
                     )}
                   </Text>
                 </View>
+                {Number(selectedInvoice.discount) > 0 && (
+                  <View style={styles.invoiceRow}>
+                    <Text style={styles.invoiceText}>Discount:</Text>
+                    <Text style={styles.invoiceText}>
+                      -{formatPrice(selectedInvoice.discount, selectedInvoice.currency || "RWF")}
+                    </Text>
+                  </View>
+                )}
+                {Number(selectedInvoice.service_fee) > 0 && (
+                  <View style={styles.invoiceRow}>
+                    <Text style={styles.invoiceText}>Service fee:</Text>
+                    <Text style={styles.invoiceText}>
+                      {formatPrice(selectedInvoice.service_fee, selectedInvoice.currency || "RWF")}
+                    </Text>
+                  </View>
+                )}
                 <View style={styles.invoiceRow}>
-                  <Text style={styles.invoiceText}>Tax (10%):</Text>
+                  <Text style={styles.invoiceText}>Tax:</Text>
                   <Text style={styles.invoiceText}>
                     {formatPrice(
                       selectedInvoice.tax,

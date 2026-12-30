@@ -1,14 +1,13 @@
 import { ActivityIndicator, Image, StyleSheet, Text, View } from "react-native";
-import React, { useContext, useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import FontAwesome from "@expo/vector-icons/FontAwesome";
 import axios from "axios";
-import AuthContext from "../context/AuthContext";
+import { API_BASE_URL } from "../services/config";
 
 const FALLBACK_PROFILE_IMAGE =
   "https://rentals-app-bucket.s3.eu-north-1.amazonaws.com/1751995971866-free-user-icon-3296-thumb.png";
 
 const Reviews = ({ hotelId, limit = 2 }) => {
-  const { ip } = useContext(AuthContext);
   const [reviewData, setReviewData] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
 
@@ -18,7 +17,7 @@ const Reviews = ({ hotelId, limit = 2 }) => {
     let isMounted = true;
 
     const fetchHotelReviews = async () => {
-      if (!hotelId || !ip) {
+      if (!hotelId) {
         setReviewData([]);
         return;
       }
@@ -26,7 +25,7 @@ const Reviews = ({ hotelId, limit = 2 }) => {
       try {
         setIsLoading(true);
         const response = await axios.get(
-          `http://${ip}:8000/api/v1/hotels/reviews/hotel/${hotelId}`
+          `${API_BASE_URL}/hotels/reviews/hotel/${hotelId}`
         );
         const reviews = response.data?.data || response.data;
         const reviewsArray = Array.isArray(reviews) ? reviews : [];
@@ -54,7 +53,7 @@ const Reviews = ({ hotelId, limit = 2 }) => {
     return () => {
       isMounted = false;
     };
-  }, [hotelId, ip, limit]);
+  }, [hotelId, limit]);
 
   const formatDate = (dateString) => {
     if (!dateString) return "";

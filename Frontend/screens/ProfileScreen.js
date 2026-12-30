@@ -168,14 +168,15 @@ const ProfileScreen = () => {
           <View style={styles.statusBarSpacer} />
           <View style={styles.profileHeader}>
             <View style={styles.profileImageContainer}>
-              <Image
-                source={
-                  avatarUrl
-                    ? { uri: avatarUrl }
-                    : require("../assets/images/me.jpg")
-                }
-                style={styles.profileImage}
-              />
+              {avatarUrl ? (
+                <Image source={{ uri: avatarUrl }} style={styles.profileImage} />
+              ) : (
+                <View style={[styles.profileImage, styles.profileInitial]}>
+                  <Text style={styles.profileInitialText}>
+                    {String(displayName || "?").charAt(0).toUpperCase()}
+                  </Text>
+                </View>
+              )}
               <View style={styles.onlineIndicator} />
             </View>
 
@@ -453,6 +454,8 @@ const MenuItem = ({
 export default ProfileScreen;
 
 const styles = StyleSheet.create({
+  profileInitial: { alignItems: "center", justifyContent: "center", backgroundColor: "#E8F4F6" },
+  profileInitialText: { fontSize: 34, fontWeight: "700", color: "#1995AD" },
   container: {
     flex: 1,
     backgroundColor: "#1995AD",

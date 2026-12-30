@@ -249,7 +249,7 @@ class PricingService {
       .from(room)
       .innerJoin(hotels, eq(hotels.id, room.hotel_id))
       .leftJoin(roomPricing, eq(roomPricing.roomTypeId, room.id))
-      .where(inArray(room.id, roomIds));
+      .where(and(inArray(room.id, roomIds), eq(hotels.status, 'active')));
 
     const byRoomId = new Map(rows.map((r) => [r.roomId, r]));
 

@@ -10,28 +10,34 @@ import {
   Alert,
   ActivityIndicator,
 } from "react-native";
-import React, { useContext, useEffect, useState } from "react";
+import React, { useContext, useEffect, useRef, useState } from "react";
 import Entypo from "@expo/vector-icons/Entypo";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import AuthContext from "../context/AuthContext";
 import RoomItem from "../components/RoomItem";
 import { useCurrency } from "../context/CurrencyContext";
 import apiService from "../services/api";
+import { addDays, countNights, fromDateKey, toDateKey } from "../utils/stay";
 
 const BookingScreen = ({ navigation, route }) => {
   const { currentID, authToken, isAuthenticated } = useContext(AuthContext);
-  const { formatPrice } = useCurrency();
-  const hotelId = currentID;
+  const { formatPrice, selectedCurrency } = useCurrency();
+  const hotelId = route.params?.hotelId || currentID;
+  // A trip plan can open this screen with its dates and group size already chosen.
+  const plannedStay = route.params?.stay;
 
-  const [adults, setAdults] = useState(1);
+  const [adults, setAdults] = useState(plannedStay?.adults || 1);
   const [children, setChildren] = useState(0);
-  const [checkInDate, setCheckInDate] = useState(new Date());
-  const [checkOutDate, setCheckOutDate] = useState(
-    new Date(Date.now() + 86400000),
+  const [checkInDate, setCheckInDate] = useState(
+    plannedStay?.checkIn ? fromDateKey(plannedStay.checkIn) : addDays(new Date(), 0),
   );
+  const [checkOutDate, setCheckOutDate] = useState(
+    plannedStay?.checkOut ? fromDateKey(plannedStay.checkOut) : addDays(new Date(), 1),
+  );
+  // Mobile Money in Rwanda only works in francs, so that is the usual choice.
+  const [payWithMomo, setPayWithMomo] = useState(selectedCurrency === "RWF");
   const [roomInfo, setRoomInfo] = useState([]);
   const [roomPrices, setRoomPrices] = useState({});
-  const [totalPrice, setTotalPrice] = useState(0);
   const [hotelName, setHotelName] = useState("");
   const [loading, setLoading] = useState(false);
   const [isLoadingRooms, setIsLoadingRooms] = useState(true);
@@ -39,9 +45,16 @@ const BookingScreen = ({ navigation, route }) => {
   const [quoteLoading, setQuoteLoading] = useState(false);
   const [quoteError, setQuoteError] = useState("");
 
+  const checkInKey = toDateKey(checkInDate);
+  const checkOutKey = toDateKey(checkOutDate);
+  const latestRequest = useRef(0);
+
+  // Rooms free depend on the dates, so ask again whenever they change.
   useEffect(() => {
     fetchHotelAndRoomInfo();
+  }, [hotelId, checkInKey, checkOutKey]);
 
+  useEffect(() => {
     // Restore booking state if returning from login
     if (route.params?.bookingData) {
       const {
@@ -70,14 +83,21 @@ const BookingScreen = ({ navigation, route }) => {
       return;
     }
 
-    setIsLoadingRooms(true);
+    const request = ++latestRequest.current;
     try {
-      const hotelResponse = await apiService.hotels.getById(hotelId);
-      if (hotelResponse.data && hotelResponse.data.data) {
+      const [hotelResponse, roomsResponse] = await Promise.all([
+        hotelName ? null : apiService.hotels.getById(hotelId),
+        apiService.rooms.getByHotelId(hotelId, {
+          check_in_date: checkInKey,
+          check_out_date: checkOutKey,
+        }),
+      ]);
+      // The dates changed while we waited: a newer answer is on its way.
+      if (request !== latestRequest.current) return;
+
+      if (hotelResponse?.data?.data) {
         setHotelName(hotelResponse.data.data.name);
       }
-
-      const roomsResponse = await apiService.rooms.getByHotelId(hotelId);
 
       if (roomsResponse.data && roomsResponse.data.data) {
         const roomsData = roomsResponse.data.data;
@@ -85,18 +105,29 @@ const BookingScreen = ({ navigation, route }) => {
         const formattedRooms = roomsData.map((room) => ({
           id: room.id,
           type: room.type,
-          description: room.description || "Comfortable room",
+          description: room.description,
           max_occupancy: room.max_occupancy,
           num_beds: room.num_beds,
           room_size: room.room_size,
           total_inventory: room.total_inventory,
-          available_inventory: room.available_inventory || room.total_inventory,
-          roomFee: room.roomFee || "50000",
-          serviceFee: room.serviceFee || "5000",
+          available_inventory: Number(room.available_inventory) || 0,
+          // No invented prices: a room without one cannot be booked.
+          roomFee: room.roomFee,
+          serviceFee: room.serviceFee,
           currency: room.currency || "RWF",
         }));
 
         setRoomInfo(formattedRooms);
+        // Do not keep more rooms selected than these dates have left.
+        setRoomPrices((prev) =>
+          Object.fromEntries(
+            Object.entries(prev).map(([roomId, data]) => {
+              const free = formattedRooms.find((room) => room.id === roomId)?.available_inventory ?? 0;
+              const count = Math.min(data.count, free);
+              return [roomId, { ...data, count, totalPrice: data.pricePerRoom * count }];
+            }),
+          ),
+        );
       }
     } catch (error) {
       console.error("Error fetching hotel/room info:", error);
@@ -112,75 +143,86 @@ const BookingScreen = ({ navigation, route }) => {
   const onChangeCheckIn = (e, selectedDate) => {
     if (selectedDate) {
       setCheckInDate(selectedDate);
-      if (selectedDate >= checkOutDate) {
-        setCheckOutDate(new Date(selectedDate.getTime() + 86400000));
+      if (countNights(selectedDate, checkOutDate) < 1) {
+        setCheckOutDate(addDays(selectedDate, 1));
       }
     }
   };
 
   const onChangeCheckOut = (e, selectedDate) => {
-    if (selectedDate && selectedDate > checkInDate) {
+    if (!selectedDate) return;
+    if (countNights(checkInDate, selectedDate) >= 1) {
       setCheckOutDate(selectedDate);
     } else {
       Alert.alert("Invalid Date", "Check-out must be after check-in date");
     }
   };
 
-  const updateRoomPrice = (roomId, count, pricePerRoom, currency = "RWF") => {
-    setRoomPrices((prev) => {
-      const updatedPrices = {
-        ...prev,
-        [roomId]: {
-          count: count,
-          pricePerRoom: pricePerRoom,
-          totalPrice: pricePerRoom * count,
-          roomType: roomInfo.find((r) => r.id === roomId)?.type || "Unknown",
-          currency,
-        },
-      };
-      return updatedPrices;
-    });
+  const changeRoomCount = (room, count) => {
+    const pricePerRoom = Number(room.roomFee) || 0;
+    setRoomPrices((prev) => ({
+      ...prev,
+      [room.id]: {
+        count,
+        pricePerRoom,
+        totalPrice: pricePerRoom * count,
+        roomType: room.type,
+        currency: room.currency,
+      },
+    }));
   };
 
-  useEffect(() => {
-    const total = Object.values(roomPrices).reduce(
-      (sum, room) => sum + (room.totalPrice || 0),
-      0,
-    );
-    setTotalPrice(total);
-  }, [roomPrices]);
+  const numberOfNights = countNights(checkInDate, checkOutDate);
+  // Rough figure while the server works out the real one.
+  const totalPrice =
+    numberOfNights * Object.values(roomPrices).reduce((sum, room) => sum + (room.totalPrice || 0), 0);
 
   const selectedRoomCurrencies = Object.values(roomPrices)
     .filter((room) => room.count > 0)
     .map((room) => room.currency)
     .filter(Boolean);
-  const bookingCurrency =
+  const roomCurrency =
     selectedRoomCurrencies[0] || roomInfo?.[0]?.currency || "RWF";
-  const displayCurrency = serverQuote?.currency || bookingCurrency;
-  const numberOfNights = Math.ceil(
-    (checkOutDate - checkInDate) / (1000 * 60 * 60 * 24),
-  );
+  const bookingCurrency = payWithMomo ? "RWF" : "USD";
+  const displayCurrency = serverQuote?.currency || roomCurrency;
   const grandTotal = serverQuote?.total ?? totalPrice;
 
-  const buildRoomTypes = () =>
-    Object.entries(roomPrices)
-      .filter(([_, data]) => data.count > 0)
-      .map(([roomId, data]) => ({
-        roomtypeId: roomId,
-        num_rooms: data.count,
-        num_guests: Math.ceil(adults / data.count),
-      }));
+  const guestCount = adults + children;
+  const selectedRoomList = Object.entries(roomPrices)
+    .filter(([_, data]) => data.count > 0)
+    .map(([roomId, data]) => {
+      const maxPerRoom = roomInfo.find((room) => room.id === roomId)?.max_occupancy || 1;
+      return { roomId, count: data.count, sleeps: maxPerRoom * data.count };
+    });
+  const selectedCapacity = selectedRoomList.reduce((sum, room) => sum + room.sleeps, 0);
+
+  // Share the guests over the chosen rooms: one in each room type, then fill the free beds.
+  const buildRoomTypes = () => {
+    let remaining = Math.max(0, guestCount - selectedRoomList.length);
+    return selectedRoomList.map((room) => {
+      const extra = Math.min(remaining, room.sleeps - 1);
+      remaining -= extra;
+      return { roomtypeId: room.roomId, num_rooms: room.count, num_guests: 1 + extra };
+    });
+  };
 
   const validateBooking = () => {
-    if (totalPrice === 0) {
+    if (selectedRoomList.length === 0) {
       Alert.alert("No Rooms Selected", "Please select at least one room");
+      return false;
+    }
+    if (selectedCapacity < guestCount) {
+      Alert.alert(
+        "More Space Needed",
+        `These rooms sleep ${selectedCapacity}, and you have ${guestCount} guests. Please add a room.`,
+      );
       return false;
     }
     if (adults === 0) {
       Alert.alert("No Guests", "Please add at least one adult guest");
       return false;
     }
-    if (checkInDate >= checkOutDate) {
+    if (numberOfNights < 1) {
       Alert.alert("Invalid Dates", "Check-out must be after check-in date");
       return false;
     }
@@ -225,7 +267,7 @@ const BookingScreen = ({ navigation, route }) => {
   useEffect(() => {
     const roomTypes = buildRoomTypes();
 
-    if (!authToken || roomTypes.length === 0 || checkInDate >= checkOutDate) {
+    if (!authToken || roomTypes.length === 0 || numberOfNights < 1 || selectedCapacity < guestCount) {
       setServerQuote(null);
       setQuoteError("");
       return;
@@ -238,8 +280,8 @@ const BookingScreen = ({ navigation, route }) => {
         setQuoteError("");
         apiService.setAuthToken(authToken);
         const response = await apiService.bookings.quote(hotelId, {
-          check_in_date: checkInDate.toISOString().split("T")[0],
-          check_out_date: checkOutDate.toISOString().split("T")[0],
+          check_in_date: checkInKey,
+          check_out_date: checkOutKey,
           roomTypes,
           currency: bookingCurrency,
         });
@@ -268,9 +310,10 @@ const BookingScreen = ({ navigation, route }) => {
     };
   }, [
     roomPrices,
-    checkInDate,
-    checkOutDate,
+    checkInKey,
+    checkOutKey,
     adults,
+    children,
     authToken,
     hotelId,
     bookingCurrency,
@@ -286,24 +329,17 @@ const BookingScreen = ({ navigation, route }) => {
       const roomTypes = buildRoomTypes();
 
       const bookingPayload = {
-        check_in_date: checkInDate.toISOString().split("T")[0],
-        check_out_date: checkOutDate.toISOString().split("T")[0],
+        check_in_date: checkInKey,
+        check_out_date: checkOutKey,
         roomTypes: roomTypes,
         currency: bookingCurrency,
       };
-
-      console.log(
-        "Creating booking with payload:",
-        JSON.stringify(bookingPayload, null, 2),
-      );
 
       apiService.setAuthToken(authToken);
       const response = await apiService.bookings.create(
         hotelId,
         bookingPayload,
       );
-
-      console.log("Booking response:", response.data);
 
       if (response.data.status === 201 && response.data.data) {
         const { booking, booking_id, checkout_url, quote, tx_ref } =
@@ -321,7 +357,7 @@ const BookingScreen = ({ navigation, route }) => {
             roomType: data.roomType,
             count: data.count,
             pricePerRoom: data.pricePerRoom,
-            totalPrice: data.totalPrice,
+            totalPrice: data.totalPrice * numberOfNights,
             currency: data.currency || confirmedCurrency,
           }));
 
@@ -408,7 +444,7 @@ const BookingScreen = ({ navigation, route }) => {
                 mode="date"
                 display="default"
                 onChange={onChangeCheckOut}
-                minimumDate={new Date(checkInDate.getTime() + 86400000)}
+                minimumDate={addDays(checkInDate, 1)}
                 style={styles.datePicker}
               />
             </View>
@@ -427,7 +463,11 @@ const BookingScreen = ({ navigation, route }) => {
               data={roomInfo}
               keyExtractor={(item) => item.id}
               renderItem={({ item }) => (
-                <RoomItem item={item} updateRoomPrice={updateRoomPrice} />
+                <RoomItem
+                  item={item}
+                  count={roomPrices[item.id]?.count || 0}
+                  onChangeCount={changeRoomCount}
+                />
               )}
               scrollEnabled={false}
             />
@@ -476,6 +516,26 @@ const BookingScreen = ({ navigation, route }) => {
                 <Entypo name="plus" size={20} color="white" />
               </TouchableOpacity>
             </View>
+          </View>
+        </View>
+
+        {/* Payment method */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>How will you pay?</Text>
+          <View style={styles.payRow}>
+            {[
+              { momo: true, title: "Mobile Money or card", note: "Charged in francs" },
+              { momo: false, title: "International card", note: "Charged in dollars" },
+            ].map((option) => (
+              <TouchableOpacity
+                key={option.title}
+                style={[styles.payOption, payWithMomo === option.momo && styles.payOptionActive]}
+                onPress={() => setPayWithMomo(option.momo)}
+              >
+                <Text style={styles.payTitle}>{option.title}</Text>
+                <Text style={styles.payNote}>{option.note}</Text>
+              </TouchableOpacity>
+            ))}
           </View>
         </View>
 
@@ -530,6 +590,11 @@ const BookingScreen = ({ navigation, route }) => {
               {formatPrice(grandTotal, displayCurrency)}
             </Text>
           </View>
+          {serverQuote && serverQuote.currency !== selectedCurrency && (
+            <Text style={styles.quoteHint}>
+              You will be charged {serverQuote.currency} {Number(serverQuote.total).toLocaleString("en-US")}.
+            </Text>
+          )}
         </View>
 
         {/* Confirm Button */}
@@ -658,6 +723,31 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: "#000",
     fontWeight: "500",
+  },
+  payRow: {
+    flexDirection: "row",
+    gap: 10,
+  },
+  payOption: {
+    flex: 1,
+    padding: 14,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: "#E0E0E0",
+  },
+  payOptionActive: {
+    borderColor: "#1995AD",
+    backgroundColor: "#F0FAFC",
+  },
+  payTitle: {
+    fontSize: 15,
+    fontWeight: "600",
+    color: "#000",
+  },
+  payNote: {
+    fontSize: 13,
+    color: "#666",
+    marginTop: 4,
   },
   quoteHint: {
     color: "#1995AD",

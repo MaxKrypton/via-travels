@@ -4,6 +4,8 @@ import { database } from "../utils/config/database";
 import { eq, and, gte, lte, sql } from "drizzle-orm";
 import { DataResponse } from "../utils/types";
 import { bookings, bookingRoomTypes, hotels, room, roomPricing } from "../utils/config/schema";
+import { availabilityRepository } from "./availability";
+import { parseStayDate, startOfTodayUtc } from "../utils/dates";
 import { RoomAvailabilityInfo, HotelRoomSummary } from "../utils/types";
 
 // Define types using Drizzle's type inference
@@ -77,8 +79,19 @@ class Rooms {
         .leftJoin(roomPricing, eq(room.id, roomPricing.roomTypeId))
         .where(eq(room.hotel_id, hotelId));
 
+      // Rooms free on every night of the stay asked about (tonight when no dates are given)
+      const { check_in_date, check_out_date } = req.query;
+      const checkIn = check_in_date ? parseStayDate(check_in_date, 'check_in_date') : startOfTodayUtc();
+      const checkOut = check_out_date
+        ? parseStayDate(check_out_date, 'check_out_date')
+        : new Date(checkIn.getTime() + 24 * 60 * 60 * 1000);
+      const free = await availabilityRepository.forHotel(hotelId, checkIn, checkOut);
+
       return {
-        data: hotelRoomTypes,
+        data: hotelRoomTypes.map((roomType) => ({
+          ...roomType,
+          available_inventory: free.get(roomType.id)?.minAvailable ?? 0,
+        })),
         message: "Hotel Rooms fetched successfully",
         status: HttpStatusCodes.OK
       };
@@ -225,7 +238,7 @@ class Rooms {
   // Update - Update Room Type
   async updateRoomType(req: Request): Promise<DataResponse> {
     const { hotelId, roomTypeId } = req.params;
-    const updateData = req.body;
+    const { id, hotel_id, created_at, ...updateData } = req.body;
 
     try {
       // Check if room type exists

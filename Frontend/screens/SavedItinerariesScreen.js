@@ -15,6 +15,8 @@ import {
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import apiService from '../services/api';
 import AuthContext from '../context/AuthContext';
+import BookStayButton from '../components/BookStayButton';
+import { getStayForHotel, parseTripStart } from '../utils/stay';
 
 const cleanInlineMarkdown = (value = '') =>
   value
@@ -68,11 +70,21 @@ const DetailChip = ({ icon, label }) => (
 );
 
 export default function SavedItinerariesScreen({ navigation }) {
-  const { isAuthenticated } = useContext(AuthContext);
+  const { isAuthenticated, setCurrentID } = useContext(AuthContext);
   const [itineraries, setItineraries] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [selected, setSelected] = useState(null);
+
+  const bookHotel = (hotel, stay) => {
+    const adults = selected?.groupSize || 1;
+    setSelected(null);
+    setCurrentID(hotel.id);
+    navigation.navigate('Booking', {
+      hotelId: hotel.id,
+      stay: { checkIn: stay?.checkIn, checkOut: stay?.checkOut, adults },
+    });
+  };
 
   const goToPlanner = useCallback(() => {
     const parentNavigation = navigation.getParent?.();
@@ -311,6 +323,25 @@ export default function SavedItinerariesScreen({ navigation }) {
                   </View>
                   <ItineraryTextRenderer text={getItineraryText(selected)} />
                 </View>
+
+                {selected.hotels?.length > 0 && (
+                  <View style={styles.itineraryCard}>
+                    <Text style={styles.itineraryCardTitle}>Book Your Stays</Text>
+                    {selected.hotels.map((hotel) => {
+                      const stay = getStayForHotel(
+                        hotel.days,
+                        parseTripStart(selected.travelDates),
+                        selected.durationDays,
+                      );
+                      return (
+                        <View key={hotel.id} style={styles.stayBlock}>
+                          <Text style={styles.stayName}>{hotel.name}</Text>
+                          <BookStayButton hotel={hotel} stay={stay} onPress={() => bookHotel(hotel, stay)} />
+                        </View>
+                      );
+                    })}
+                  </View>
+                )}
               </>
             )}
           </ScrollView>
@@ -431,6 +462,8 @@ const ItineraryTextRenderer = ({ text }) => {
 };
 
 const styles = StyleSheet.create({
+  stayBlock: { marginTop: 16 },
+  stayName: { fontSize: 16, fontWeight: '700', color: '#1a1a1a' },
   safe: { flex: 1, backgroundColor: '#F6F9FA' },
   header: {
     flexDirection: 'row',

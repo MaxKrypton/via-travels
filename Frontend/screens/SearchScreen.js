@@ -44,7 +44,7 @@ const SearchScreen = () => {
           (hotel.streetAddress &&
             hotel.streetAddress.toLowerCase().includes(query)) ||
           (hotel.city && hotel.city.toLowerCase().includes(query)) ||
-          (hotel.region && hotel.region.toLowerCase().includes(query));
+          (hotel.province && hotel.province.toLowerCase().includes(query));
 
         switch (mode) {
           case "name":
@@ -192,12 +192,7 @@ const SearchScreen = () => {
                 >
                   <View style={styles.hotelItem}>
                     <Image
-                      source={{
-                        uri:
-                          item.media && item.media[0]
-                            ? item.media[0].url
-                            : "https://via.placeholder.com/120x100",
-                      }}
+                      source={item.media?.[0]?.url ? { uri: item.media[0].url } : undefined}
                       style={styles.hotelImage}
                     />
                     <View style={styles.hotelInfo}>
@@ -207,7 +202,7 @@ const SearchScreen = () => {
                       </Text>
                       {item.city && (
                         <Text style={styles.hotelRegion}>
-                          {item.city}, {item.region}
+                          {[item.city, item.province].filter(Boolean).join(", ")}
                         </Text>
                       )}
                     </View>

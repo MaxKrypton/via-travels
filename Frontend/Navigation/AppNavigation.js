@@ -10,7 +10,6 @@ import ExploreScreen from "../screens/ExploreScreen";
 import HotelProfile from "../screens/HotelProfile";
 import Gallery from "../screens/Gallery";
 import ReviewsScreen from "../screens/ReviewsScreen";
-import TicketScreen from "../screens/TicketScreen";
 import TopPlacesGallery from "../screens/TopPlacesGallery";
 import SearchScreen from "../screens/SearchScreen";
 import BookingScreen from "../screens/BookingScreen";
@@ -18,6 +17,7 @@ import NotificationScreen from "../screens/NotificationScreen";
 import ProfileScreen from "../screens/ProfileScreen";
 import SignInScreen from "../screens/SigninScreen";
 import SignUpScreen from "../screens/SignUpScreen";
+import ForgotPasswordScreen from "../screens/ForgotPasswordScreen";
 import PersonalDetails from "../components/PersonalDetails";
 import PrivacyScreen from "../screens/PrivacyScreen";
 import HelpSupportScreen from "../screens/HelpSupportScreen";
@@ -112,6 +112,11 @@ const HomeStackNavigator = () => (
         headerShown: true,
         title: "Booking Details",
       }}
+    />
+    <Stack.Screen
+      name="Payment"
+      component={PaymentScreen}
+      options={{ headerTransparent: true, headerShown: true, title: "Payment" }}
     />
     <Stack.Screen
       name="Bookings"
@@ -264,6 +269,20 @@ const ProfileNavigator = () => (
       options={{ headerShown: false }}
     />
     <Stack.Screen
+      name="Booking"
+      component={BookingScreen}
+      options={{
+        headerTransparent: true,
+        headerShown: true,
+        title: "Booking Details",
+      }}
+    />
+    <Stack.Screen
+      name="Payment"
+      component={PaymentScreen}
+      options={{ headerTransparent: true, headerShown: true, title: "Payment" }}
+    />
+    <Stack.Screen
       name="HelpSupport"
       component={HelpSupportScreen}
       options={{ headerTransparent: true, headerShown: true, title: "" }}
@@ -319,6 +338,7 @@ export default function AppNavigation() {
           <Stack.Screen name="Welcome" component={WelcomeScreen} />
           <Stack.Screen name="SignIn" component={SignInScreen} />
           <Stack.Screen name="SignUp" component={SignUpScreen} />
+          <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
           <Stack.Screen
             name="TermsCondition"
             component={TermsConditionsScreen}

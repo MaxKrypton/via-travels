@@ -11,14 +11,13 @@ import {
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Feather } from "@expo/vector-icons";
 import styles from "../GlobalStyling";
-import TrendingArea from "../components/BestDeals";
+import BestDeals from "../components/BestDeals";
 import { LinearGradient } from "expo-linear-gradient";
 import LivePlaces from "../components/LivePlaces";
 import SponsoredPost from "../components/SponsoredPost";
 import { useFonts } from "expo-font";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import Octicons from "@expo/vector-icons/Octicons";
-import Entypo from "@expo/vector-icons/Entypo";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { useContext } from "react";
 import AuthContext from "../context/AuthContext";
@@ -92,7 +91,12 @@ const HomeScreen = () => {
     }
   }, [refreshSponsoredPosts, saveHotelData]);
 
-  const { refreshing, onRefresh } = useAppReloadRefresh(fetchHomeData);
+  const [refreshCount, setRefreshCount] = useState(0);
+  const refreshHome = useCallback(async () => {
+    setRefreshCount((count) => count + 1);
+    await fetchHomeData();
+  }, [fetchHomeData]);
+  const { refreshing, onRefresh } = useAppReloadRefresh(refreshHome);
 
   useEffect(() => {
     fetchHomeData();
@@ -152,13 +156,6 @@ const HomeScreen = () => {
                     name="notifications-sharp"
                     size={30}
                     color="black"
-                    style={{ position: "absolute" }}
-                  />
-                  <Entypo
-                    name="dot-single"
-                    size={40}
-                    color="#1995AD"
-                    style={{ bottom: 7, left: 5 }}
                   />
                 </TouchableOpacity>
               </View>
@@ -198,34 +195,10 @@ const HomeScreen = () => {
             </View>
           </SafeAreaView>
 
-          <Text
-            style={{
-              color: "black",
-              fontSize: 23,
-              marginTop: 30,
-              marginLeft: 15,
-              fontFamily: "Inter",
-              fontWeight: "500",
-            }}
-          >
-            Top Hotels
-          </Text>
           <TopHotels />
 
           <LivePlaces />
-          <Text
-            style={{
-              color: "black",
-              fontSize: 23,
-              marginTop: 30,
-              marginLeft: 15,
-              fontFamily: "Inter",
-              fontWeight: "500",
-            }}
-          >
-            Best Deals
-          </Text>
-          <TrendingArea />
+          <BestDeals refreshKey={refreshCount} />
           <Text
             style={{
               fontSize: 23,

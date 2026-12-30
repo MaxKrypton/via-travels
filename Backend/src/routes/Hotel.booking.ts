@@ -68,6 +68,7 @@ BookingRoutes.get(
   '/',
   hotelAuthMiddleware,
   rolesAndPermissions.hotelManagerOrAdminPermitted,
+  rolesAndPermissions.scopedToHotel,
   (req: Request, res: Response) => BookingService.getHotelBookings(req, res),
 );
 

@@ -2,6 +2,7 @@ import { Router, Request, Response } from "express";
 import { HotelService } from "../services/Hotels.basic-data";
 import { MulterRequest } from "../utils/config/multer";
 import { authMiddleware } from "../middleware/authMiddleware";
+import { hotelAuthMiddleware } from "../middleware/hotelAuthMiddleware";
 import { rolesAndPermissions } from "../middleware/RolesAndPermissions";
 export const HotelBasicDataRoutes = Router();
 
@@ -21,12 +22,12 @@ HotelBasicDataRoutes.post('/register', authMiddleware, rolesAndPermissions.viaAd
 });
 
 // Update Hotel Profile
-HotelBasicDataRoutes.patch('/update/:hotelId', authMiddleware, rolesAndPermissions.hotelManagerOrAdminPermitted, rolesAndPermissions.scopedToHotel, (req: Request, res: Response) => {
+HotelBasicDataRoutes.patch('/update/:hotelId', hotelAuthMiddleware, rolesAndPermissions.hotelManagerOrAdminPermitted, rolesAndPermissions.scopedToHotel, (req: Request, res: Response) => {
   return HotelService.updateHotel(req as MulterRequest, res)
 });
 
 // Delete Hotel Profile
-HotelBasicDataRoutes.delete('/delete/:hotelId', authMiddleware, rolesAndPermissions.hotelManagerOrAdminPermitted, rolesAndPermissions.scopedToHotel, (req: Request, res: Response) => {
+HotelBasicDataRoutes.delete('/delete/:hotelId', hotelAuthMiddleware, rolesAndPermissions.hotelManagerOrAdminPermitted, rolesAndPermissions.scopedToHotel, (req: Request, res: Response) => {
   return HotelService.deleteSpecificHotel(req, res)
 });
 

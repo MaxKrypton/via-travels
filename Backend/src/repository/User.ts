@@ -227,23 +227,29 @@ export class AuthenticationRepository {
   }
 
   async generateToken(email: string): Promise<string> {
-    const token = jwt.sign({ email }, SECRETS.ACCESS_TOKEN_SECRET, { expiresIn: '7d' });
-    return token;
+    return jwt.sign({ email, purpose: 'access' }, SECRETS.ACCESS_TOKEN_SECRET, { expiresIn: '7d' });
   }
 
-  async generateResetToken(email: string): Promise<string> {
-    return jwt.sign({ email }, SECRETS.ACCESS_TOKEN_SECRET, { expiresIn: '15min' });
+  // Each token says what it is for, so an emailed link can never double as a login session.
+  async generateVerifyToken(email: string): Promise<string> {
+    return jwt.sign({ email, purpose: 'verify' }, SECRETS.ACCESS_TOKEN_SECRET, { expiresIn: '7d' });
   }
 
-  async verifyResetToken(token: string): Promise<{ email: string } | null> {
+  private readToken(token: string, purpose: 'verify' | 'reset'): { email: string } | null {
     try {
-      const payload = jwt.verify(token, SECRETS.ACCESS_TOKEN_SECRET) as {
-        email: string;
-      };
-      return payload;
+      const payload = jwt.verify(token, SECRETS.ACCESS_TOKEN_SECRET) as { email: string; purpose?: string };
+      return payload.purpose === purpose ? { email: payload.email } : null;
     } catch (error) {
       return null;
     }
+  }
+
+  async generateResetToken(email: string): Promise<string> {
+    return jwt.sign({ email, purpose: 'reset' }, SECRETS.ACCESS_TOKEN_SECRET, { expiresIn: '15min' });
+  }
+
+  async verifyResetToken(token: string): Promise<{ email: string } | null> {
+    return this.readToken(token, 'reset');
   }
 
   async updateUserPassword(
@@ -257,14 +263,7 @@ export class AuthenticationRepository {
   }
 
   async verifyEmailToken(token: string): Promise<{ email: string } | null> {
-    try {
-      const payload = jwt.verify(token, SECRETS.ACCESS_TOKEN_SECRET) as {
-        email: string;
-      };
-      return payload;
-    } catch (error) {
-      return null;
-    }
+    return this.readToken(token, 'verify');
   }
 
   async markEmailAsVerified(email: string): Promise<void> {

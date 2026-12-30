@@ -15,18 +15,17 @@ import {
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import Entypo from "@expo/vector-icons/Entypo";
 import FontAwesome from "@expo/vector-icons/FontAwesome";
-import React, { useContext, useState } from "react";
+import React, { useState } from "react";
 import { useNavigation } from "@react-navigation/native";
 import axios from "axios";
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import AuthContext from "../context/AuthContext";
+import { API_BASE_URL } from "../services/config";
 
 const SignUpScreen = ({ onOpenLegal, onRegistrationSuccess }) => {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const navigation = useNavigation();
-  const { ip } = useContext(AuthContext);
   const [isLoading, setIsLoading] = useState(false);
 
   const openLegalDocument = () => {
@@ -49,7 +48,7 @@ const SignUpScreen = ({ onOpenLegal, onRegistrationSuccess }) => {
       return;
     }
 
-    const url = `http://${ip}:8000/api/v1/auth/register`;
+    const url = `${API_BASE_URL}/auth/register`;
     const userData = {
       username: name.trim(),
       email: email.trim().toLowerCase(),

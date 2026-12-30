@@ -19,6 +19,7 @@ import React, { useState, useContext, useEffect } from "react";
 import * as ImagePicker from 'expo-image-picker';
 import axios from "axios";
 import AuthContext from "../context/AuthContext";
+import { API_BASE_URL } from "../services/config";
 
 const { width, height } = Dimensions.get('window');
 
@@ -28,7 +29,6 @@ const ReviewsScreen = () => {
   const [attachments, setAttachments] = useState([]);
   const {
     currentID,
-    ip,
     setReview,
     review,
     authToken,
@@ -74,7 +74,7 @@ const ReviewsScreen = () => {
 
   const fetchReviews = async () => {
     try {
-      const getUrl = `http://${ip}:8000/api/v1/hotels/reviews/all-reviews`;
+      const getUrl = `${API_BASE_URL}/hotels/reviews/all-reviews`;
       console.log('Fetching reviews from:', getUrl);
       
       const response = await axios.get(getUrl);
@@ -405,10 +405,10 @@ const ReviewsScreen = () => {
 
       headers.Authorization = `Bearer ${authToken}`;
 
-      console.log('Posting review to:', `http://${ip}:8000/api/v1/hotels/reviews/create/${currentID}`);
+      console.log('Posting review to:', `${API_BASE_URL}/hotels/reviews/create/${currentID}`);
 
       const response = await axios.post(
-        `http://${ip}:8000/api/v1/hotels/reviews/create/${currentID}`,
+        `${API_BASE_URL}/hotels/reviews/create/${currentID}`,
         requestData,
         { headers }
       );
@@ -441,10 +441,8 @@ const ReviewsScreen = () => {
   };
 
   useEffect(() => {
-    if (ip) {
-      fetchReviews();
-    }
-  }, [ip]);
+    fetchReviews();
+  }, []);
 
   useEffect(() => {
     if (allReviews.length > 0) {

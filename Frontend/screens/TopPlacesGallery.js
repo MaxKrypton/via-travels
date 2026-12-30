@@ -11,10 +11,12 @@ import {
 import React, { useRef, useState, useContext } from "react";
 import { useNavigation } from "@react-navigation/native";
 import AuthContext from "../context/AuthContext";
+import { useCurrency } from "../context/CurrencyContext";
 
 const Gallery = ({route}) => {
   const {hotels} = route.params
   const {setCurrentID} = useContext(AuthContext)
+  const { formatPrice } = useCurrency();
   const { width, height } = useWindowDimensions();
   const IMG_SIZE = 350;
   const SPACING = 10;
@@ -50,7 +52,7 @@ const Gallery = ({route}) => {
         horizontal={true}
         renderItem={({ item }) => (
           <View>
-            <Image source={item.media} style={{ width, height: "100%" }} />
+            <Image source={item.media?.[0]?.url ? { uri: item.media[0].url } : undefined} style={{ width, height: "100%" }} />
           </View>
         )}
       />
@@ -82,7 +84,7 @@ const Gallery = ({route}) => {
               }}
             >
               <Image
-                source={item.media}
+                source={item.media?.[0]?.url ? { uri: item.media[0].url } : undefined}
                 style={{
                   width: 150,
                   height: 150,
@@ -113,36 +115,11 @@ const Gallery = ({route}) => {
                 >
                   {item.streetAddress}
                 </Text>
-                <View
-                  style={{
-                    flexDirection: "row",
-                    marginLeft: 15,
-                    marginTop: 10,
-                  }}
-                >
-                  <View
-                    style={{
-                      backgroundColor: "#1995AD",
-                      padding: 5,
-                      borderRadius: 50,
-                    }}
-                  >
-                    <Text
-                      style={{
-                        fontSize: 15,
-                        fontWeight: "bold",
-                        color: "white",
-                      }}
-                    >
-                      $150
-                    </Text>
-                  </View>
-                  <Text
-                    style={{ marginLeft: 7, marginTop: 4, fontWeight: 700 }}
-                  >
-                    per night
+                {!!item.fromPrice && (
+                  <Text style={{ marginLeft: 15, marginTop: 10, fontWeight: "700", color: "#1995AD" }}>
+                    From {formatPrice(item.fromPrice, item.currency)} per night
                   </Text>
-                </View>
+                )}
                 <View
                   style={{
                     backgroundColor: "#1995AD",

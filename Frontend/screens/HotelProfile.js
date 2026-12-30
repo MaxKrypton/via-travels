@@ -19,9 +19,7 @@ import Animated, {
   useAnimatedStyle,
   useScrollViewOffset,
 } from "react-native-reanimated";
-import { rsdata } from "../data/reservationsData";
 import Entypo from "@expo/vector-icons/Entypo";
-import * as Progress from "react-native-progress";
 import FontAwesome from "@expo/vector-icons/FontAwesome";
 import Reviews from "../components/Reviews";
 import { useNavigation } from "@react-navigation/native";
@@ -44,6 +42,8 @@ const HotelProfile = () => {
   const [adresse, setAdresse] = useState();
   const [summary, setSummary] = useState("");
   const [rate, setRate] = useState(0);
+  const [reviewAverage, setReviewAverage] = useState(null);
+  const [reviewCount, setReviewCount] = useState(0);
   const [room, setRoom] = useState();
   const [latitude, setLatitude] = useState(0);
   const [longitude, setLongitude] = useState(0);
@@ -74,6 +74,8 @@ const HotelProfile = () => {
         setAdresse(hotelDetails.street_address);
         setSummary(hotelDetails.long_description);
         setRate(hotelDetails.star_rating);
+        setReviewAverage(hotelDetails.reviewAverage);
+        setReviewCount(hotelDetails.reviewCount || 0);
         setRoom(hotelDetails.total_rooms);
         setMedia(hotelDetails.media);
         setRoomInfo(hotelDetails.rooms);
@@ -94,8 +96,11 @@ const HotelProfile = () => {
         });
 
         setBg(hotelDetails.media?.[0]?.url);
-        setBaseprice(hotelDetails.rooms?.[0]?.roomFee);
-        setBaseCurrency(hotelDetails.rooms?.[0]?.currency || "RWF");
+        const cheapest = [...(hotelDetails.rooms || [])]
+          .filter((item) => Number(item.roomFee) > 0)
+          .sort((a, b) => Number(a.roomFee) - Number(b.roomFee))[0];
+        setBaseprice(cheapest?.roomFee);
+        setBaseCurrency(cheapest?.currency || "RWF");
         setMenu(hotelDetails.menu_download_url || null);
         setIsLoading(false);
       })
@@ -131,8 +136,6 @@ const HotelProfile = () => {
     };
   });
 
-  const [star, setStar] = useState([1, 2, 3, 4]);
-
   const SectionDivider = () => <View style={styles.divider} />;
 
   const InfoCard = ({ children, style }) => (
@@ -148,7 +151,7 @@ const HotelProfile = () => {
       <Animated.ScrollView ref={scrollRef} scrollEventThrottle={16}>
         <View style={styles.imageContainer}>
           <Animated.Image
-            source={{ uri: `${bg}` }}
+            source={bg ? { uri: bg } : undefined}
             style={[styles.image, ImageAnimatedStyle]}
           />
           <LinearGradient
@@ -194,7 +197,7 @@ const HotelProfile = () => {
               <View style={styles.priceContainer}>
                 <Text style={styles.priceEyebrow}>From</Text>
                 <Text style={styles.price}>
-                  {formatPrice(basePrice || 0, baseCurrency)}
+                  {basePrice ? formatPrice(basePrice, baseCurrency) : "Ask the hotel"}
                 </Text>
                 <Text style={styles.priceLabel}>per night</Text>
               </View>
@@ -223,65 +226,31 @@ const HotelProfile = () => {
           {/* Rating Section */}
           <InfoCard>
             <Text style={styles.sectionTitle}>Ratings & Reviews</Text>
-            <View style={styles.ratingContainer}>
-              <View style={styles.ratingScore}>
-                <Text style={styles.ratingNumber}>{rate}</Text>
-                <View style={styles.starsContainer}>
-                  {star.map((item, index) => (
-                    <FontAwesome
-                      key={index}
-                      name="star"
-                      size={20}
-                      color="#FFB800"
-                      style={styles.starIcon}
-                    />
-                  ))}
-                </View>
-                <Text style={styles.ratingLabel}>Overall Rating</Text>
-              </View>
-
-              <View style={styles.ratingBars}>
-                <View style={styles.ratingBarRow}>
-                  <Text style={styles.ratingBarLabel}>Room</Text>
-                  <Progress.Bar
-                    progress={0.85}
-                    width={70}
-                    height={8}
-                    color="#1995AD"
-                    unfilledColor="#E8F4F6"
-                    borderWidth={0}
-                    borderRadius={4}
-                  />
-                  <Text style={styles.ratingBarValue}>8.5</Text>
-                </View>
-                <View style={styles.ratingBarRow}>
-                  <Text style={styles.ratingBarLabel}>Service</Text>
-                  <Progress.Bar
-                    progress={0.92}
-                    width={70}
-                    height={8}
-                    color="#1995AD"
-                    unfilledColor="#E8F4F6"
-                    borderWidth={0}
-                    borderRadius={4}
-                  />
-                  <Text style={styles.ratingBarValue}>9.2</Text>
-                </View>
-                <View style={styles.ratingBarRow}>
-                  <Text style={styles.ratingBarLabel}>Price</Text>
-                  <Progress.Bar
-                    progress={0.78}
-                    width={70}
-                    height={8}
-                    color="#1995AD"
-                    unfilledColor="#E8F4F6"
-                    borderWidth={0}
-                    borderRadius={4}
-                  />
-                  <Text style={styles.ratingBarValue}>7.8</Text>
+            {reviewCount > 0 ? (
+              <View style={styles.ratingContainer}>
+                <Text style={styles.ratingNumber}>{reviewAverage}</Text>
+                <View>
+                  <View style={styles.starsContainer}>
+                    {[1, 2, 3, 4, 5].map((value) => (
+                      <FontAwesome
+                        key={value}
+                        name="star"
+                        size={20}
+                        color={value <= Math.round(reviewAverage) ? "#FFB800" : "#D7DCE2"}
+                        style={styles.starIcon}
+                      />
+                    ))}
+                  </View>
+                  <Text style={styles.ratingLabel}>
+                    From {reviewCount} {reviewCount === 1 ? "guest review" : "guest reviews"}
+                  </Text>
                 </View>
               </View>
-            </View>
+            ) : (
+              <Text style={styles.ratingLabel}>
+                No guest reviews yet. Guests can review after their stay.
+              </Text>
+            )}
           </InfoCard>
 
           {/* Photos Section */}
@@ -308,15 +277,7 @@ const HotelProfile = () => {
           {/* Available Rooms */}
           <View style={styles.section}>
             <View style={styles.roomHeader}>
-              <Text style={styles.sectionTitle}>Available Rooms</Text>
-              <View style={styles.roomBadge}>
-                <MaterialCommunityIcons
-                  name="check-circle"
-                  size={20}
-                  color="#4cbf04"
-                />
-                <Text style={styles.roomCount}>{room} rooms</Text>
-              </View>
+              <Text style={styles.sectionTitle}>Rooms</Text>
             </View>
             <RoomComponent roomInfo={roomInfo} />
           </View>
@@ -546,14 +507,8 @@ const styles = StyleSheet.create({
   },
   ratingContainer: {
     flexDirection: "row",
-    gap: 24,
-  },
-  ratingScore: {
     alignItems: "center",
-    justifyContent: "center",
-    paddingRight: 24,
-    borderRightWidth: 1,
-    borderRightColor: "#E8E8E8",
+    gap: 20,
   },
   ratingNumber: {
     fontSize: 48,
@@ -571,30 +526,6 @@ const styles = StyleSheet.create({
   ratingLabel: {
     fontSize: 13,
     color: "#666",
-    textAlign: "center",
-  },
-  ratingBars: {
-    flex: 1,
-    justifyContent: "center",
-    gap: 16,
-  },
-  ratingBarRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-  },
-  ratingBarLabel: {
-    fontSize: 14,
-    fontWeight: "500",
-    color: "#555",
-    width: 60,
-  },
-  ratingBarValue: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: "#1995AD",
-    width: 32,
-    textAlign: "right",
   },
   section: {
     marginHorizontal: 16,
@@ -634,20 +565,6 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
     marginBottom: 16,
-  },
-  roomBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#E8F8E9",
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 20,
-    gap: 6,
-  },
-  roomCount: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: "#4cbf04",
   },
   mapContainer: {
     borderRadius: 16,

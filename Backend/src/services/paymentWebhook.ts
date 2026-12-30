@@ -89,20 +89,34 @@ class PaymentWebhookService {
       });
     } catch (error: any) {
       // 23505 = unique violation: we have seen this delivery already.
-      if (error?.code === '23505' || /duplicate key/i.test(String(error?.message))) {
-        return {
-          status: HttpStatusCodes.OK,
-          body: { status: 'success', message: 'Event already processed' },
-        };
+      if (
+        error?.code === '23505' ||
+        error?.cause?.code === '23505' ||
+        /duplicate key/i.test(String(error?.message))
+      ) {
+        // Seen before. Skip it only if it worked: a delivery that failed part-way must be
+        // tried again, or a guest who paid would never get a confirmed booking.
+        const [earlier] = await database
+          .select({ processedAt: paymentEvents.processed_at, error: paymentEvents.processing_error })
+          .from(paymentEvents)
+          .where(eq(paymentEvents.event_key, eventKey))
+          .limit(1);
+        if (earlier?.processedAt && !earlier.error) {
+          return {
+            status: HttpStatusCodes.OK,
+            body: { status: 'success', message: 'Event already processed' },
+          };
+        }
+      } else {
+        throw error;
       }
-      throw error;
     }
 
     try {
       const result = await this.process(event, data, txRef);
       await database
         .update(paymentEvents)
-        .set({ processed_at: new Date() })
+        .set({ processed_at: new Date(), processing_error: null })
         .where(eq(paymentEvents.event_key, eventKey));
       return result;
     } catch (error) {
@@ -141,7 +155,8 @@ class PaymentWebhookService {
         // the body is attacker-shaped if the shared secret ever leaks.
         const verification = await paymentRepository.verifyPayment(txRef);
         if (!verification || verification.status !== HttpStatusCodes.OK) {
-          return ok(`Provider did not confirm ${txRef}; leaving booking pending`);
+          // Often just a slow or failed lookup. Throwing asks Flutterwave to deliver again.
+          throw new Error(`Provider did not confirm ${txRef} yet`);
         }
 
         const verified = verification.data ?? {};

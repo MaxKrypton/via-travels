@@ -24,12 +24,14 @@ const configuredApiUrl = process.env.EXPO_PUBLIC_API_URL;
 const expoHost = getExpoHost();
 
 const getDevelopmentApiUrl = () => {
-  if (Platform.OS === 'android') {
-    return buildApiUrl('10.0.2.2');
+  // The computer running Expo also runs the API, so a phone on the same Wi-Fi reaches it there.
+  // 10.0.2.2 only means "my computer" inside the Android emulator, never on a real phone.
+  if (expoHost && !['localhost', '127.0.0.1'].includes(expoHost)) {
+    return buildApiUrl(expoHost);
   }
 
-  if (Constants.isDevice && expoHost) {
-    return buildApiUrl(expoHost);
+  if (Platform.OS === 'android') {
+    return buildApiUrl('10.0.2.2');
   }
 
   return buildApiUrl('localhost');

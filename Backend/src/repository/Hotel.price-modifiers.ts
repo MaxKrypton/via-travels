@@ -1,9 +1,9 @@
 import { Request } from "express";
 import { HttpStatusCodes } from "../utils/helpers";
 import { database } from "../utils/config/database";
-import { eq, and, desc, gte, sql } from "drizzle-orm";
+import { eq, and, desc, gt, gte, lte, sql } from "drizzle-orm";
 import { DataResponse } from "../utils/types";
-import { priceModifiers, room, hotels } from "../utils/config/schema";
+import { hotelMedia, hotels, priceModifiers, room, roomPricing } from "../utils/config/schema";
 
 // Define types using Drizzle's type inference
 type NewPriceModifier = typeof priceModifiers.$inferInsert;
@@ -62,31 +62,47 @@ class PriceModifierOperations {
     }
   }
 
-  async getHotDeals(req: Request): Promise<DataResponse> {
+  // Discounts guests can book right now, best first, one per hotel
+  async getHotDeals(_req: Request): Promise<DataResponse> {
     try {
-      const [hotelDiscounts] = await database
+      const now = new Date();
+      const rows = await database
         .select({
           hotelId: hotels.id,
           hotelName: hotels.name,
-          hotelAddress: sql<string>`concat(${hotels.street_address}, ', ', ${hotels.city}, ', ', ${hotels.state}, ', ', ${hotels.country})`,
+          city: hotels.city,
+          roomType: room.type,
           discountPercentage: priceModifiers.percentage,
           discountStartDate: priceModifiers.start_date,
           discountEndDate: priceModifiers.end_date,
-          shortDescription: hotels.short_description,
-          longDescription: hotels.long_description,
+          roomFee: roomPricing.roomFee,
+          currency: roomPricing.currency,
+          image: sql<string | null>`(SELECT ${hotelMedia.url} FROM ${hotelMedia} WHERE ${hotelMedia.hotel_id} = ${hotels.id} AND ${hotelMedia.media_type} = 'photo' LIMIT 1)`,
         })
-        .from(hotels)
-        .innerJoin(room, eq(room.hotel_id, hotels.id))
-        .innerJoin(priceModifiers, eq(priceModifiers.roomTypeId, room.id))
+        .from(priceModifiers)
+        .innerJoin(room, eq(priceModifiers.roomTypeId, room.id))
+        .innerJoin(roomPricing, eq(roomPricing.roomTypeId, room.id))
+        .innerJoin(hotels, eq(room.hotel_id, hotels.id))
         .where(
           and(
-            gte(priceModifiers.end_date, new Date())
+            eq(hotels.status, 'active'),
+            gt(priceModifiers.percentage, '0'),
+            lte(priceModifiers.start_date, now),
+            gte(priceModifiers.end_date, now)
           )
         )
-        .orderBy(desc(priceModifiers.percentage))
+        .orderBy(desc(priceModifiers.percentage));
+
+      const seen = new Set<string>();
+      const deals = rows
+        .filter((row) => !seen.has(row.hotelId) && seen.add(row.hotelId))
+        .map((row) => ({
+          ...row,
+          dealPrice: (Number(row.roomFee) * (1 - Number(row.discountPercentage) / 100)).toFixed(2),
+        }));
 
       return {
-        data: hotelDiscounts,
+        data: deals,
         message: "Price modifiers fetched successfully",
         status: HttpStatusCodes.OK
       };

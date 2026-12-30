@@ -34,11 +34,9 @@ const sweep = (store: Map<string, Bucket>, now: number) => {
   }
 };
 
+// Express works out req.ip from the 'trust proxy' setting. Reading x-forwarded-for directly
+// would let anyone dodge the limits by sending a made-up address.
 const clientIp = (req: Request): string => {
-  const forwarded = req.headers['x-forwarded-for'];
-  if (typeof forwarded === 'string' && forwarded.length > 0) {
-    return forwarded.split(',')[0].trim();
-  }
   return req.ip || req.socket?.remoteAddress || 'unknown';
 };
 
@@ -88,13 +86,15 @@ export const authRateLimit = rateLimit('auth', {
   windowMs: 15 * 60_000,
   max: 10,
   message: 'Too many attempts. Please wait a few minutes before trying again.',
-  keyBy: (req) => `${clientIp(req)}:${String(req.body?.email ?? '').toLowerCase()}`,
+  keyBy: (req) => `${clientIp(req)}:${String(req.body?.email ?? req.body?.hotel_id ?? '').toLowerCase()}`,
 });
 
 /** Payment verification, booking creation — expensive and abuse-prone. */
 export const sensitiveRateLimit = rateLimit('sensitive', {
   windowMs: 60_000,
   max: 20,
+  // Phones on one mobile network share an address, so count signed-in people separately.
+  keyBy: (req) => req.user?.id ?? clientIp(req),
 });
 
 /** Providers retry legitimately; the cap only stops a flood. */

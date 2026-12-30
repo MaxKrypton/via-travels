@@ -5,7 +5,6 @@ import crypto from 'crypto';
 
 // Flutterwave will be initialized lazily when needed
 console.log('🔧 Flutterwave Configuration:');
-console.log(`   Public Key: ${SECRETS.FLW_PUBLIC_KEY?.substring(0, 15)}...`);
 console.log(`   API URL: ${SECRETS.FLUTTERWAVE_API_URL}`);
 
 export interface IFlutterwavePaymentUserDetails {
@@ -204,7 +203,8 @@ class FlutterWavePaymentRepository {
 
     try {
       const response: IFlutterPaymentDataResponse = await axios.get(
-        `${SECRETS.FLUTTERWAVE_PAYMENT_VERIFICATION_URL}?tx_ref=${tx_ref}`,
+        // The plain /transactions address returns a list, whose status can never read 'successful'.
+        `${SECRETS.FLUTTERWAVE_PAYMENT_VERIFICATION_URL.replace(/\/+$/, '')}/verify_by_reference?tx_ref=${encodeURIComponent(tx_ref)}`,
         {
           headers: {
             Authorization: `Bearer ${SECRETS.FLW_SECRET_KEY}`,
@@ -217,7 +217,7 @@ class FlutterWavePaymentRepository {
 
       console.log(`   Verification Status: ${status}`);
 
-      if (status === 'success' && data?.status === 'successful') {
+      if (status === 'success' && data?.status === 'successful' && data?.tx_ref === tx_ref) {
         console.log('✅ Payment verified successfully!');
         console.log(`   Amount: ${data.amount} ${data.currency}`);
         console.log(`   Payment Status: ${data.status}`);

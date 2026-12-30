@@ -1,6 +1,5 @@
 import { View, Text, Image, StyleSheet } from 'react-native'
 import React from 'react'
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useCurrency } from '../context/CurrencyContext';
 
 const RoomComponent = ({roomInfo}) => {
@@ -26,7 +25,7 @@ const RoomComponent = ({roomInfo}) => {
                   {item?.roomType}
                 </Text>
                 <Text style={styles.price}>
-                  {formatPrice(item?.roomFee || 0, item?.currency || 'RWF')}
+                  {item?.roomFee ? formatPrice(item.roomFee, item.currency || 'RWF') : 'Ask the hotel'}
                 </Text>
               </View>
 
@@ -40,17 +39,6 @@ const RoomComponent = ({roomInfo}) => {
             </View>
           </View>
 
-          <View style={styles.footer}>
-            <View style={styles.availableContainer}>
-              <MaterialCommunityIcons name="check-circle" size={20} color="#4cbf04" />
-              <Text style={styles.availableText}>Available</Text>
-            </View>
-
-            <View style={styles.roomsCountContainer}>
-              <Text style={styles.roomsCount}>5 Rooms</Text>
-              <MaterialCommunityIcons name="sticker-check" size={20} color="#4cbf04" />
-            </View>
-          </View>
         </View>
       ))}
     </View>
@@ -116,36 +104,6 @@ const styles = StyleSheet.create({
   },
   occupancyBold: {
     fontWeight: '700',
-    color: '#1A1A1A',
-  },
-  footer: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: '#F8FAFB',
-    borderTopWidth: 1,
-    borderTopColor: '#E9E9E9',
-  },
-  availableContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  availableText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#4cbf04',
-  },
-  roomsCountContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  roomsCount: {
-    fontSize: 16,
-    fontWeight: '600',
     color: '#1A1A1A',
   },
 });

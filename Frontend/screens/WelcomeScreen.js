@@ -49,6 +49,19 @@ const WelcomeScreen = () => {
     navigation.navigate("TermsCondition");
   };
 
+  const openForgotPassword = () => {
+    setShowSignIn(false);
+    navigation.navigate("ForgotPassword");
+  };
+  const switchToSignIn = () => {
+    setShowSignUp(false);
+    setShowSignIn(true);
+  };
+  const switchToSignUp = () => {
+    setShowSignIn(false);
+    setShowSignUp(true);
+  };
+
   return (
     <View style={styles.container}>
       <StatusBar
@@ -119,7 +132,11 @@ const WelcomeScreen = () => {
             </Pressable>
           </View>
           <View style={styles.modalContent}>
-            <SignInScreen onOpenLegal={openLegalDocument} />
+            <SignInScreen
+              onOpenLegal={openLegalDocument}
+              onForgotPassword={openForgotPassword}
+              onSignUp={switchToSignUp}
+            />
           </View>
         </View>
       </Modal>
@@ -138,7 +155,10 @@ const WelcomeScreen = () => {
             </Pressable>
           </View>
           <View style={styles.modalContent}>
-            <SignUpScreen onOpenLegal={openLegalDocument} />
+            <SignUpScreen
+              onOpenLegal={openLegalDocument}
+              onRegistrationSuccess={switchToSignIn}
+            />
           </View>
         </View>
       </Modal>

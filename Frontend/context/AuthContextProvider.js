@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import AuthContext from "./AuthContext";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as SecureStore from "expo-secure-store";
 import { API_HOST } from "../services/config";
 import apiService from "../services/api";
@@ -49,7 +50,7 @@ const UserContexProvider = ({ children }) => {
       }
 
       // Load hotel data
-      const storedHotelDetail = await SecureStore.getItemAsync("hotelData");
+      const storedHotelDetail = await AsyncStorage.getItem("hotelData");
       if (storedHotelDetail) {
         const hotelData = JSON.parse(storedHotelDetail);
         setHotelData(hotelData);
@@ -117,9 +118,9 @@ const UserContexProvider = ({ children }) => {
 
   const saveHotelData = async (data) => {
     try {
-      await SecureStore.setItemAsync("hotelData", JSON.stringify(data));
       setHotelData(data);
-      console.log("✅ Hotel data saved");
+      // SecureStore is for small secrets (2 KB at most); the public hotel list goes here.
+      await AsyncStorage.setItem("hotelData", JSON.stringify(data));
     } catch (error) {
       console.error("❌ Error saving hotel data:", error);
     }

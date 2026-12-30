@@ -17,7 +17,7 @@ import { BlurView } from 'expo-blur';
 import Feather from '@expo/vector-icons/Feather';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
-import axios from "axios";
+import apiService from "../services/api";
 import AuthContext from "../context/AuthContext";
 import useAppReloadRefresh from "../hooks/useAppReloadRefresh";
 
@@ -31,6 +31,7 @@ const VideoItem = memo(({
   onPress,
   isActive,
   onBook,
+  onToggle,
 }) => {
   return (
     <View style={{ width, height }}>
@@ -58,11 +59,35 @@ const VideoItem = memo(({
             <BlurView intensity={20} tint="dark" style={styles.headerBlur}>
               <View style={styles.header}>
                 <Text style={styles.headerText}>Discover</Text>
-                <TouchableOpacity style={styles.cameraButton}>
-                  <Feather name="camera" size={22} color="white" />
-                </TouchableOpacity>
               </View>
             </BlurView>
+          </View>
+
+          <View style={styles.actionColumn}>
+            <TouchableOpacity
+              style={styles.actionIcon}
+              onPress={() => onToggle(item, 'like')}
+              accessibilityLabel={item.is_liked ? 'Remove like' : 'Like this video'}
+            >
+              <MaterialIcons
+                name={item.is_liked ? 'favorite' : 'favorite-border'}
+                size={32}
+                color={item.is_liked ? '#FF4D67' : 'white'}
+              />
+              <Text style={styles.actionCount}>{item.likes || 0}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.actionIcon}
+              onPress={() => onToggle(item, 'save')}
+              accessibilityLabel={item.is_saved ? 'Remove from saved' : 'Save this video'}
+            >
+              <MaterialIcons
+                name={item.is_saved ? 'bookmark' : 'bookmark-border'}
+                size={32}
+                color="white"
+              />
+              <Text style={styles.actionCount}>{item.saves || 0}</Text>
+            </TouchableOpacity>
           </View>
 
           {/* Bottom content info */}
@@ -101,7 +126,8 @@ const VideoItem = memo(({
     prevProps.isActive === nextProps.isActive &&
     prevProps.width === nextProps.width &&
     prevProps.height === nextProps.height &&
-    prevProps.item.id === nextProps.item.id
+    prevProps.item === nextProps.item &&
+    prevProps.onToggle === nextProps.onToggle
   );
 });
 
@@ -118,7 +144,7 @@ const VideoScroll = () => {
   const [videoFeed, setVideoFeed] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
-  const { ip, setCurrentID } = useContext(AuthContext);
+  const { setCurrentID } = useContext(AuthContext);
 
   const itemWidth = feedSize.width || windowWidth;
   const itemHeight = feedSize.height || windowHeight;
@@ -130,8 +156,7 @@ const VideoScroll = () => {
     setError(null);
 
     try {
-      const videoSource = `http://${ip}:8000/api/v1/content/videos/all`;
-      const response = await axios.get(videoSource);
+      const response = await apiService.videos.getAll();
       const result = response.data;
 
       if (result && result.data) {
@@ -150,7 +175,7 @@ const VideoScroll = () => {
         setIsLoading(false);
       }
     }
-  }, [ip]);
+  }, []);
 
   const refreshVideoPage = useCallback(() => (
     fetchVideos({ showInitialLoader: false })
@@ -235,9 +260,45 @@ const VideoScroll = () => {
 
     navigation.navigate('Home', {
       screen: 'Hotel Profile',
+      initial: false,
       params: { hotelId }
     });
   }, [navigation, setCurrentID]);
+
+  // Show the change at once, and undo it if the server says no.
+  const handleToggle = useCallback(async (video, kind) => {
+    const flag = kind === 'like' ? 'is_liked' : 'is_saved';
+    const total = kind === 'like' ? 'likes' : 'saves';
+    const turnOn = !video[flag];
+    const apply = (on) =>
+      setVideoFeed((feed) =>
+        feed.map((entry) =>
+          entry.id === video.id && entry[flag] !== on
+            ? { ...entry, [flag]: on, [total]: Math.max(0, (entry[total] || 0) + (on ? 1 : -1)) }
+            : entry,
+        ),
+      );
+
+    apply(turnOn);
+    try {
+      const { like, unlike, save, unsave } = apiService.videos;
+      const send = kind === 'like' ? (turnOn ? like : unlike) : (turnOn ? save : unsave);
+      await send(video.id);
+    } catch (err) {
+      apply(!turnOn);
+    }
+  }, []);
+
+  // Count a view once per visit, after three seconds, so quick swipes do not count.
+  const viewedIds = useRef(new Set());
+  useEffect(() => {
+    if (!isFocused || !activePostId || viewedIds.current.has(activePostId)) return undefined;
+    const timer = setTimeout(() => {
+      viewedIds.current.add(activePostId);
+      apiService.videos.incrementViews(activePostId).catch(() => {});
+    }, 3000);
+    return () => clearTimeout(timer);
+  }, [activePostId, isFocused]);
 
   const handleContainerLayout = useCallback((event) => {
     const { width, height } = event.nativeEvent.layout;
@@ -287,8 +348,9 @@ const VideoScroll = () => {
       onPress={onPress}
       isActive={item.id === activePostId && isFocused}
       onBook={handleBook}
+      onToggle={handleToggle}
     />
-  ), [itemWidth, itemHeight, activePostId, isFocused, onPress, handleBook]);
+  ), [itemWidth, itemHeight, activePostId, isFocused, onPress, handleBook, handleToggle]);
 
   const keyExtractor = useCallback((item) => item.id.toString(), []);
 
@@ -366,6 +428,15 @@ const VideoScroll = () => {
 };
 
 const styles = StyleSheet.create({
+  actionColumn: {
+    position: 'absolute',
+    right: 14,
+    bottom: 190,
+    alignItems: 'center',
+    gap: 18,
+  },
+  actionIcon: { alignItems: 'center', minWidth: 48 },
+  actionCount: { color: 'white', fontSize: 13, fontWeight: '600', marginTop: 2 },
   container: {
     flex: 1,
     backgroundColor: '#000',

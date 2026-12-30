@@ -508,3 +508,18 @@ export async function sendVerificationEmail({
     throw new Error('Failed to send verification email');
   }
 }
+
+export async function sendPasswordResetEmail({ firstname, email, resetLink }: {
+  firstname: string;
+  email: string;
+  resetLink: string;
+}): Promise<void> {
+  await sendEmailWithFallback({
+    to: email,
+    toName: firstname,
+    subject: 'Reset your Via Travels password',
+    htmlPart: `<p>Someone asked to reset the password for this Via Travels account.</p>
+      <p><a href="${resetLink}">Choose a new password</a>. The link works for 15 minutes.</p>
+      <p>If it wasn't you, ignore this email and your password stays the same.</p>`,
+  });
+}

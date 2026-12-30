@@ -152,14 +152,20 @@ class BookingRepository {
     const txRef = generateTxRef();
     const now = new Date();
     const holdExpiresAt = new Date(now.getTime() + PAYMENT_WINDOW_MS);
-    const hotelId = input.hotelId ?? this.primaryHotelId(quote);
+    // The hotel comes from the rooms, never from the address: the payout follows it.
+    const hotelId = this.primaryHotelId(quote);
+    if (input.rooms.length > 0 && input.hotelId && quote.lines.some((l) => l.supplierHotelId && l.supplierHotelId !== input.hotelId)) {
+      return { data: null, message: 'Those rooms belong to a different hotel', status: HttpStatusCodes.BAD_REQUEST };
+    }
 
     let bookingId: string;
 
     try {
       bookingId = await database.transaction(async (tx) => {
         // Reserve first: if any night is gone, we abort before writing anything.
-        for (const line of quote.lines) {
+        // Always lock rooms in the same order, so two bookings cannot block each other.
+        const roomLines = [...quote.lines].sort((a, b) => String(a.roomId).localeCompare(String(b.roomId)));
+        for (const line of roomLines) {
           if (line.itemType !== 'room' || !line.roomId) continue;
           await availabilityRepository.reserve(
             tx,
@@ -287,7 +293,10 @@ class BookingRepository {
         .select()
         .from(bookings)
         .where(eq(bookings.tx_ref, txRef))
-        .limit(1);
+        .limit(1)
+        // The webhook and the app often confirm at the same moment. Locking the row makes the
+        // second one wait and see "already confirmed", so commission is recorded once.
+        .for('update');
 
       if (!booking) {
         return { data: null, message: 'No booking for that reference', status: HttpStatusCodes.NOT_FOUND };
@@ -559,7 +568,7 @@ class BookingRepository {
       return { data: null, message: 'Hotel ID is required', status: HttpStatusCodes.BAD_REQUEST };
     }
 
-    // A hotel manager may only read their own property's bookings.
+    // The route has already checked that the caller manages this hotel.
     const scopedHotelId = (req as any).hotel?.id;
     if (req.user?.role !== 'via-admin' && scopedHotelId && scopedHotelId !== hotelId) {
       return { data: null, message: 'You can only view your own hotel bookings', status: HttpStatusCodes.FORBIDDEN };
@@ -644,6 +653,13 @@ class BookingRepository {
     return hotelIds.size === 1 ? [...hotelIds][0] : undefined;
   }
 
+  private platformShareMinor(quote: Quote): number {
+    const hotelPayout = quote.lines
+      .filter((line) => line.itemType === 'room')
+      .reduce((sum, line) => sum + line.totalMinor - line.commissionMinor, 0);
+    return quote.totalMinor - hotelPayout;
+  }
+
   private async openPaymentSession(
     req: Request,
     bookingId: string,
@@ -681,9 +697,9 @@ class BookingRepository {
       subAccountId
         ? {
             subAccountId,
-            // Split by the commission the pricing engine actually computed,
-            // rather than the flat 5% that used to be hardcoded here.
-            commissionAmount: fromMinor(quote.commissionMinor, quote.currency),
+            // Everything except the hotel's own rooms stays with Via: its commission, plus
+            // money for permits and activities that belongs to other suppliers.
+            commissionAmount: fromMinor(this.platformShareMinor(quote), quote.currency),
           }
         : undefined,
     );

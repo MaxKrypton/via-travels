@@ -30,18 +30,18 @@ const ForgotPasswordScreen = () => {
 
     // Basic email validation
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email)) {
+    if (!emailRegex.test(email.trim())) {
       Alert.alert('Error', 'Please enter a valid email address');
       return;
     }
 
     setIsLoading(true);
     try {
-      const response = await apiService.auth.forgotPassword(email);
+      await apiService.auth.forgotPassword(email.trim().toLowerCase());
       setEmailSent(true);
       Alert.alert(
-        'Success',
-        'Password reset instructions have been sent to your email.',
+        'Check your email',
+        'If an account uses that address, we have sent it a link to choose a new password. The link works for 15 minutes.',
         [
           {
             text: 'OK',

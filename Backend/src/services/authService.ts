@@ -5,7 +5,7 @@ import { Request, Response } from 'express';
 import { HttpStatusCodes } from '../utils/helpers';
 import { loginDataType, RegisterUserTypes, resetPasswordDataType, UserDataProfile } from '../utils/types';
 import { AuthenticationRepository } from '../repository/User';
-import { sendVerificationEmail } from '../repository/sendEmails';
+import { sendPasswordResetEmail, sendVerificationEmail } from '../repository/sendEmails';
 
 export class AuthenticationService {
   private repository: AuthenticationRepository = new AuthenticationRepository;
@@ -121,7 +121,7 @@ export class AuthenticationService {
       await this.repository.createUserRole(roles, id);
 
       // Create verification token
-      const verificationToken = await this.repository.generateToken(email);
+      const verificationToken = await this.repository.generateVerifyToken(email);
       const verificationLink = `${req.protocol}://${req.get('host')}/api/v1/auth/verify-email/${verificationToken}`;
 
       // ✅ ✅ ✅ SEND VERIFICATION EMAIL ✅ ✅ ✅
@@ -260,54 +260,67 @@ export class AuthenticationService {
   // Forgot password
   async forgotPassword(req: Request, res: Response): Promise<Response> {
     const { email } = req.body;
+    // Same answer whether or not the account exists, so nobody can probe for registered emails.
+    const reply = () => res.status(HttpStatusCodes.OK).json({
+      message: 'If an account exists for that email, a password reset link has been sent.',
+    });
+
     try {
       const user = await this.repository.findUserByEmail(email);
-      if (!user) {
-        return res.status(HttpStatusCodes.NOT_FOUND).json({
-          message: 'No account found with this email address.',
-        });
-      }
+      if (!user) return reply();
 
       const resetToken = await this.repository.generateResetToken(email);
-      const resetLink = `${req.protocol}://${req.get('host')}/api/auth/reset-password/${resetToken}`;
-
-      return res.status(HttpStatusCodes.OK).json({
-        message: 'Password reset link has been sent to your email.',
-        resetLink
-      });
+      const resetLink = `${req.protocol}://${req.get('host')}/api/v1/auth/reset-password/${resetToken}`;
+      await sendPasswordResetEmail({ firstname: user.username, email: user.email, resetLink });
+      return reply();
     } catch (error) {
-      return res.status(HttpStatusCodes.INTERNAL_SERVER_ERROR).json(error);
+      console.error('Forgot password error:', error);
+      return reply();
     }
+  }
+
+  // The page the emailed link opens
+  resetPasswordPage(req: Request, res: Response): Response {
+    return res.status(HttpStatusCodes.OK).send(`<!doctype html><html lang="en"><head><meta charset="utf-8" />
+      <meta name="viewport" content="width=device-width, initial-scale=1" /><title>Reset your password</title>
+      <style>body{font-family:Arial,sans-serif;background:#F6F9FA;color:#182527;display:flex;justify-content:center;padding:48px 16px}
+      form{background:#fff;border:1px solid #E8EEF0;border-radius:12px;padding:24px;width:100%;max-width:380px}
+      label{display:block;margin-top:16px;font-size:15px}input{width:100%;box-sizing:border-box;padding:12px;margin-top:6px;font-size:16px}
+      button{width:100%;margin-top:20px;padding:14px;border:0;border-radius:8px;background:#1995AD;color:#fff;font-size:16px}</style></head>
+      <body><form method="post"><h1 style="font-size:22px;margin:0">Reset your password</h1>
+      <label>New password (8 characters or more)<input type="password" name="password" minlength="8" autocomplete="new-password" required></label>
+      <label>Repeat new password<input type="password" name="confirmPassword" minlength="8" autocomplete="new-password" required></label>
+      <button type="submit">Save new password</button></form></body></html>`);
   }
 
   // Reset Password
   async resetPassword(req: Request, res: Response): Promise<Response> {
     const { resetToken } = req.params;
     const { password, confirmPassword }: resetPasswordDataType = req.body;
+    const reply = (status: number, title: string, message: string) =>
+      this.wantsHtml(req)
+        ? res.status(status).send(this.verificationHtml(title, message, status === HttpStatusCodes.OK ? 'success' : 'error'))
+        : res.status(status).json({ message });
 
     try {
+      if (!password || password.length < 8) {
+        return reply(HttpStatusCodes.BAD_REQUEST, 'Password Too Short', 'Password must be at least 8 characters long');
+      }
       if (password !== confirmPassword) {
-        return res.status(HttpStatusCodes.BAD_REQUEST).json({
-          message: 'Passwords do not match',
-        });
+        return reply(HttpStatusCodes.BAD_REQUEST, 'Passwords Do Not Match', 'Passwords do not match');
       }
 
       const tokenPayload = await this.repository.verifyResetToken(resetToken);
-
       if (!tokenPayload) {
-        return res.status(HttpStatusCodes.BAD_REQUEST).json({
-          message: 'Invalid or expired reset token',
-        });
+        return reply(HttpStatusCodes.BAD_REQUEST, 'Link Expired', 'Invalid or expired reset token');
       }
 
       const hashedPassword = await this.repository.hashPassword(password);
       await this.repository.updateUserPassword(tokenPayload.email, hashedPassword);
-
-      return res.status(HttpStatusCodes.OK).json({
-        message: 'Password has been reset successfully',
-      });
+      return reply(HttpStatusCodes.OK, 'Password Changed', 'Password has been reset successfully');
     } catch (error) {
-      return res.status(HttpStatusCodes.INTERNAL_SERVER_ERROR).json(error);
+      console.error('Reset password error:', error);
+      return reply(HttpStatusCodes.INTERNAL_SERVER_ERROR, 'Reset Failed', 'Could not reset your password. Please try again.');
     }
   }
 
