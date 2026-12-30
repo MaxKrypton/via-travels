@@ -1,8 +1,18 @@
-import { StyleSheet, Text, View, Image, TouchableOpacity, Dimensions, Modal, Pressable, ScrollView, Animated } from "react-native";
-import React, { useContext, useState, useRef } from "react";
+import {
+  StyleSheet,
+  Text,
+  View,
+  Image,
+  TouchableOpacity,
+  Dimensions,
+  Modal,
+  Pressable,
+  ScrollView,
+  Animated,
+} from "react-native";
+import React, { useState, useRef } from "react";
 import { Feather, AntDesign, FontAwesome } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
-import AuthContext from "../context/AuthContext";
 import { LinearGradient } from "expo-linear-gradient";
 import { BlurView } from "expo-blur";
 import { useCurrency } from "../context/CurrencyContext";
@@ -11,11 +21,9 @@ const { width } = Dimensions.get("window");
 
 const SponsoredPost = ({ posts }) => {
   const navigation = useNavigation();
-  const { setCurrentID } = useContext(AuthContext);
   const { formatPrice } = useCurrency();
   const [expandedPost, setExpandedPost] = useState(null);
   const scaleAnim = useRef(new Animated.Value(1)).current;
-  
 
   if (!posts || posts.length === 0) {
     return (
@@ -56,13 +64,16 @@ const SponsoredPost = ({ posts }) => {
         animationType="fade"
         onRequestClose={() => toggleExpand(expandedPost)}
       >
-        <Pressable 
-          style={styles.modalOverlay} 
+        <Pressable
+          style={styles.modalOverlay}
           onPress={() => toggleExpand(expandedPost)}
         >
           <BlurView intensity={90} style={StyleSheet.absoluteFill} />
-          
-          <TouchableOpacity activeOpacity={1} style={styles.expandedPostContainer}>
+
+          <TouchableOpacity
+            activeOpacity={1}
+            style={styles.expandedPostContainer}
+          >
             <ScrollView showsVerticalScrollIndicator={false}>
               {/* Image */}
               <View style={styles.expandedImageContainer}>
@@ -72,7 +83,7 @@ const SponsoredPost = ({ posts }) => {
                   resizeMode="cover"
                 />
                 <LinearGradient
-                  colors={['rgba(0,0,0,0.6)', 'transparent']}
+                  colors={["rgba(0,0,0,0.6)", "transparent"]}
                   style={styles.expandedImageGradient}
                 />
               </View>
@@ -80,14 +91,16 @@ const SponsoredPost = ({ posts }) => {
               {/* Hotel Badge */}
               <View style={styles.expandedHotelBadge}>
                 <Image
-                  source={{uri: `${expandedPost.url}`}}
+                  source={{ uri: `${expandedPost.url}` }}
                   style={styles.expandedHotelAvatar}
                 />
-                <Text style={styles.expandedHotelName}>{expandedPost.hotel_name}</Text>
+                <Text style={styles.expandedHotelName}>
+                  {expandedPost.hotel_name}
+                </Text>
               </View>
 
               {/* Close Button */}
-              <TouchableOpacity 
+              <TouchableOpacity
                 style={styles.closeButton}
                 onPress={() => toggleExpand(expandedPost)}
               >
@@ -113,7 +126,11 @@ const SponsoredPost = ({ posts }) => {
                     <View style={styles.amenitiesGrid}>
                       {expandedPost.amenities.map((amenity, index) => (
                         <View key={index} style={styles.amenityItem}>
-                          <FontAwesome name="check-circle" size={16} color="#1995AD" />
+                          <FontAwesome
+                            name="check-circle"
+                            size={16}
+                            color="#1995AD"
+                          />
                           <Text style={styles.amenityText}>{amenity}</Text>
                         </View>
                       ))}
@@ -126,7 +143,9 @@ const SponsoredPost = ({ posts }) => {
                   <Text style={styles.sectionTitle}>Rating & Reviews</Text>
                   <View style={styles.ratingRow}>
                     <FontAwesome name="star" size={24} color="#F9A825" />
-                    <Text style={styles.expandedRatingText}>{expandedPost.avg_rating} Rating</Text>
+                    <Text style={styles.expandedRatingText}>
+                      {expandedPost.avg_rating} Rating
+                    </Text>
                     <Text style={styles.reviewCount}>(234 reviews)</Text>
                   </View>
                 </View>
@@ -136,19 +155,24 @@ const SponsoredPost = ({ posts }) => {
                   <View style={styles.expandedPriceContainer}>
                     <Text style={styles.expandedPriceLabel}>Start from</Text>
                     <Text style={styles.expandedPriceValue}>
-                      {formatPrice(expandedPost.base_price || 0, expandedPost.currency || 'RWF')}/per night
+                      {formatPrice(
+                        expandedPost.base_price || 0,
+                        expandedPost.currency || "RWF",
+                      )}
+                      /per night
                     </Text>
                   </View>
-                  
-                  <TouchableOpacity 
+
+                  <TouchableOpacity
                     style={styles.expandedDetailsButton}
                     onPress={() => {
                       toggleExpand(expandedPost);
-                      navigation.navigate("Hotel Profile");
-                      setCurrentID(expandedPost.hotel_id);
+                      navigation.navigate("Hotel Profile", { hotelId: expandedPost.hotel_id });
                     }}
                   >
-                    <Text style={styles.expandedDetailsButtonText}>See Details</Text>
+                    <Text style={styles.expandedDetailsButtonText}>
+                      See Details
+                    </Text>
                   </TouchableOpacity>
                 </View>
               </View>
@@ -163,16 +187,14 @@ const SponsoredPost = ({ posts }) => {
     <Animated.View
       style={[
         styles.postCard,
-        expandedPost && expandedPost.id === item.id && {
-          transform: [{ scale: scaleAnim }],
-          zIndex: 10,
-        },
+        expandedPost &&
+          expandedPost.id === item.id && {
+            transform: [{ scale: scaleAnim }],
+            zIndex: 10,
+          },
       ]}
     >
-      <TouchableOpacity
-        activeOpacity={0.95}
-        onPress={() => toggleExpand(item)}
-      >
+      <TouchableOpacity activeOpacity={0.95} onPress={() => toggleExpand(item)}>
         {/* Image and Overlay */}
         <View style={styles.imageContainer}>
           <Image
@@ -181,7 +203,7 @@ const SponsoredPost = ({ posts }) => {
             resizeMode="cover"
           />
           <LinearGradient
-            colors={['rgba(0,0,0,0.5)', 'transparent']}
+            colors={["rgba(0,0,0,0.5)", "transparent"]}
             style={styles.imageGradient}
           />
         </View>
@@ -196,7 +218,7 @@ const SponsoredPost = ({ posts }) => {
         </View>
 
         {/* Favorite Button */}
-        <TouchableOpacity 
+        <TouchableOpacity
           style={styles.favoriteButton}
           onPress={(e) => {
             e.stopPropagation();
@@ -209,10 +231,7 @@ const SponsoredPost = ({ posts }) => {
         {/* Content Area */}
         <View style={styles.contentContainer}>
           {/* Description */}
-          <Text
-            numberOfLines={3}
-            style={styles.description}
-          >
+          <Text numberOfLines={3} style={styles.description}>
             {item.postDescription}
           </Text>
 
@@ -227,16 +246,16 @@ const SponsoredPost = ({ posts }) => {
             <View style={styles.priceContainer}>
               <Text style={styles.priceLabel}>Start from</Text>
               <Text style={styles.priceValue}>
-                {formatPrice(item.base_price || 0, item.currency || 'RWF')}/per night
+                {formatPrice(item.base_price || 0, item.currency || "RWF")}/per
+                night
               </Text>
             </View>
-            
-            <TouchableOpacity 
+
+            <TouchableOpacity
               style={styles.detailsButton}
               onPress={(e) => {
                 e.stopPropagation();
-                navigation.navigate("Hotel Profile");
-                setCurrentID(item.hotel_id);
+                navigation.navigate("Hotel Profile", { hotelId: item.hotel_id });
               }}
             >
               <Text style={styles.detailsButtonText}>See Details</Text>
@@ -389,7 +408,7 @@ const styles = StyleSheet.create({
     fontWeight: "bold",
     fontSize: 15,
   },
-  
+
   // Modal & Expanded View Styles
   modalOverlay: {
     flex: 1,
@@ -556,5 +575,5 @@ const styles = StyleSheet.create({
     color: "white",
     fontWeight: "bold",
     fontSize: 16,
-  }
+  },
 });

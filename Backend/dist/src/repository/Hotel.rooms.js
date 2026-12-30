@@ -8,12 +8,25 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
         step((generator = generator.apply(thisArg, _arguments || [])).next());
     });
 };
+var __rest = (this && this.__rest) || function (s, e) {
+    var t = {};
+    for (var p in s) if (Object.prototype.hasOwnProperty.call(s, p) && e.indexOf(p) < 0)
+        t[p] = s[p];
+    if (s != null && typeof Object.getOwnPropertySymbols === "function")
+        for (var i = 0, p = Object.getOwnPropertySymbols(s); i < p.length; i++) {
+            if (e.indexOf(p[i]) < 0 && Object.prototype.propertyIsEnumerable.call(s, p[i]))
+                t[p[i]] = s[p[i]];
+        }
+    return t;
+};
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.roomRepository = void 0;
 const helpers_1 = require("../utils/helpers");
 const database_1 = require("../utils/config/database");
 const drizzle_orm_1 = require("drizzle-orm");
 const schema_1 = require("../utils/config/schema");
+const availability_1 = require("./availability");
+const dates_1 = require("../utils/dates");
 class Rooms {
     // Create - Register New Room Type
     RegisterRoomTypes(req) {
@@ -80,8 +93,18 @@ class Rooms {
                     .from(schema_1.room)
                     .leftJoin(schema_1.roomPricing, (0, drizzle_orm_1.eq)(schema_1.room.id, schema_1.roomPricing.roomTypeId))
                     .where((0, drizzle_orm_1.eq)(schema_1.room.hotel_id, hotelId));
+                // Rooms free on every night of the stay asked about (tonight when no dates are given)
+                const { check_in_date, check_out_date } = req.query;
+                const checkIn = check_in_date ? (0, dates_1.parseStayDate)(check_in_date, 'check_in_date') : (0, dates_1.startOfTodayUtc)();
+                const checkOut = check_out_date
+                    ? (0, dates_1.parseStayDate)(check_out_date, 'check_out_date')
+                    : new Date(checkIn.getTime() + 24 * 60 * 60 * 1000);
+                const free = yield availability_1.availabilityRepository.forHotel(hotelId, checkIn, checkOut);
                 return {
-                    data: hotelRoomTypes,
+                    data: hotelRoomTypes.map((roomType) => {
+                        var _a, _b;
+                        return (Object.assign(Object.assign({}, roomType), { available_inventory: (_b = (_a = free.get(roomType.id)) === null || _a === void 0 ? void 0 : _a.minAvailable) !== null && _b !== void 0 ? _b : 0 }));
+                    }),
                     message: "Hotel Rooms fetched successfully",
                     status: helpers_1.HttpStatusCodes.OK
                 };
@@ -215,7 +238,7 @@ class Rooms {
     updateRoomType(req) {
         return __awaiter(this, void 0, void 0, function* () {
             const { hotelId, roomTypeId } = req.params;
-            const updateData = req.body;
+            const _a = req.body, { id, hotel_id, created_at } = _a, updateData = __rest(_a, ["id", "hotel_id", "created_at"]);
             try {
                 // Check if room type exists
                 const [existingRoomType] = yield database_1.database

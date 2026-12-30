@@ -3,6 +3,7 @@
 
 import { Request, Response } from 'express';
 import { HttpStatusCodes } from '../utils/helpers';
+import { SECRETS } from '../utils/helpers';
 import { database as db } from '../utils/config/database';
 import { hotels } from '../utils/config/schema';
 import { eq, and } from 'drizzle-orm';
@@ -66,7 +67,6 @@ export class HotelAuthenticationService {
       }
 
       // Generate JWT token with hotel information
-      const tokenSecret = process.env.ACCESS_TOKEN_SECRET as string;
       const token = jwt.sign(
         {
           hotel_id: hotelData.id,
@@ -74,7 +74,7 @@ export class HotelAuthenticationService {
           hotel_email: hotelData.business_email,
           type: 'hotel',
         },
-        tokenSecret,
+        SECRETS.ACCESS_TOKEN_SECRET,
         { expiresIn: '7d' }
       );
 
@@ -164,7 +164,7 @@ export class HotelAuthenticationService {
   async getHotelData(req: Request, res: Response): Promise<Response> {
     try {
       // Extract hotel_id from authenticated request
-      const hotel_id = (req as any).hotel?.hotel_id;
+      const hotel_id = (req as any).hotel?.id;
 
       if (!hotel_id) {
         return res.status(HttpStatusCodes.UNAUTHORIZED).json({
@@ -187,10 +187,12 @@ export class HotelAuthenticationService {
         });
       }
 
+      const { access_password, ...hotelWithoutPassword } = hotel[0];
+
       return res.status(HttpStatusCodes.OK).json({
         success: true,
         data: {
-          hotel: hotel[0]
+          hotel: hotelWithoutPassword
         }
       });
 

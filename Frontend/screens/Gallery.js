@@ -1,12 +1,13 @@
 import { StyleSheet, Text, View, FlatList, Dimensions, Image, useWindowDimensions, TouchableOpacity } from 'react-native'
 import React, { useContext, useEffect, useRef, useState } from 'react'
 import AuthContext from '../context/AuthContext'
+import { API_BASE_URL } from "../services/config";
 import axios from 'axios'
 
 
 const Gallery = () => {
     const [media, setMedia] = useState()
-    const {currentID, ip} = useContext(AuthContext)
+    const {currentID} = useContext(AuthContext)
     const {width, height} = useWindowDimensions();
     const IMG_SIZE = 150;
     const SPACING = 10;
@@ -28,7 +29,7 @@ const Gallery = () => {
     }
 
   useEffect(() =>{
-    const url = `http://${ip}:8000/api/v1/hotels/profile/${currentID}`
+    const url = `${API_BASE_URL}/hotels/profile/${currentID}`
     axios.get(url)
     .then((response) => {
       const result = response.data

@@ -9,6 +9,11 @@ interface EmailData {
   subject: string;
   htmlPart: string;
   textPart?: string;
+  attachments?: {
+    filename: string;
+    content: Buffer;
+    contentType?: string;
+  }[];
 }
 
 // Create transporter using Gmail SMTP
@@ -50,6 +55,7 @@ export const sendEmailViaNodemailer = async (emailData: EmailData): Promise<any>
       subject: emailData.subject,
       text: emailData.textPart || 'Please view this email in an HTML-compatible email client.',
       html: emailData.htmlPart,
+      attachments: emailData.attachments,
     };
 
     console.log('📤 Sending via Gmail SMTP...');

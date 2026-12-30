@@ -28,6 +28,9 @@ class BookingRepository {
                     check_in_date: schema_1.bookings.check_in_date,
                     check_out_date: schema_1.bookings.check_out_date,
                     total_price: schema_1.bookings.total_price,
+                    subtotal: schema_1.bookings.subtotal,
+                    tax_total: schema_1.bookings.tax_total,
+                    service_fee_total: schema_1.bookings.service_fee_total,
                     currency: schema_1.bookings.currency,
                     payment_status: schema_1.bookings.payment_status,
                     tx_ref: schema_1.bookings.tx_ref,
@@ -46,7 +49,7 @@ class BookingRepository {
                 // Filter by status if provided
                 let filteredResults = results;
                 if (status === 'upcoming') {
-                    filteredResults = results.filter(b => new Date(b.check_in_date) > now && !b.cancelled);
+                    filteredResults = results.filter(b => new Date(b.check_out_date) > now && !b.cancelled);
                 }
                 else if (status === 'completed') {
                     filteredResults = results.filter(b => new Date(b.check_out_date) < now && !b.cancelled);
@@ -80,6 +83,9 @@ class BookingRepository {
                     check_in_date: schema_1.bookings.check_in_date,
                     check_out_date: schema_1.bookings.check_out_date,
                     total_price: schema_1.bookings.total_price,
+                    subtotal: schema_1.bookings.subtotal,
+                    tax_total: schema_1.bookings.tax_total,
+                    service_fee_total: schema_1.bookings.service_fee_total,
                     currency: schema_1.bookings.currency,
                     payment_status: schema_1.bookings.payment_status,
                     tx_ref: schema_1.bookings.tx_ref,
@@ -92,7 +98,9 @@ class BookingRepository {
                 })
                     .from(schema_1.bookings)
                     .leftJoin(schema_1.hotels, (0, drizzle_orm_1.eq)(schema_1.bookings.hotel_id, schema_1.hotels.id))
-                    .where((0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(schema_1.bookings.user_id, userId), (0, drizzle_orm_1.gte)(schema_1.bookings.check_in_date, now), (0, drizzle_orm_1.eq)(schema_1.bookings.cancelled, false)))
+                    .where((0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(schema_1.bookings.user_id, userId), 
+                // Until check-out, so a guest can still find the booking during the stay.
+                (0, drizzle_orm_1.gte)(schema_1.bookings.check_out_date, now), (0, drizzle_orm_1.eq)(schema_1.bookings.cancelled, false)))
                     .orderBy(schema_1.bookings.check_in_date);
                 // Get room details for each booking
                 const bookingsWithRooms = yield Promise.all(results.map((booking) => __awaiter(this, void 0, void 0, function* () {
@@ -120,6 +128,9 @@ class BookingRepository {
                     check_in_date: schema_1.bookings.check_in_date,
                     check_out_date: schema_1.bookings.check_out_date,
                     total_price: schema_1.bookings.total_price,
+                    subtotal: schema_1.bookings.subtotal,
+                    tax_total: schema_1.bookings.tax_total,
+                    service_fee_total: schema_1.bookings.service_fee_total,
                     currency: schema_1.bookings.currency,
                     payment_status: schema_1.bookings.payment_status,
                     tx_ref: schema_1.bookings.tx_ref,
@@ -159,6 +170,9 @@ class BookingRepository {
                     check_in_date: schema_1.bookings.check_in_date,
                     check_out_date: schema_1.bookings.check_out_date,
                     total_price: schema_1.bookings.total_price,
+                    subtotal: schema_1.bookings.subtotal,
+                    tax_total: schema_1.bookings.tax_total,
+                    service_fee_total: schema_1.bookings.service_fee_total,
                     currency: schema_1.bookings.currency,
                     payment_status: schema_1.bookings.payment_status,
                     tx_ref: schema_1.bookings.tx_ref,
@@ -189,7 +203,20 @@ class BookingRepository {
     getBookingRooms(bookingId) {
         return __awaiter(this, void 0, void 0, function* () {
             try {
-                const rooms = yield database_1.database
+                const itemRooms = yield database_1.database
+                    .select({
+                    room_type: schema_1.bookingItems.description,
+                    num_rooms: schema_1.bookingItems.quantity,
+                    num_guests: schema_1.bookingItems.num_guests,
+                    price_per_night: schema_1.bookingItems.unit_price,
+                    subtotal: schema_1.bookingItems.subtotal,
+                })
+                    .from(schema_1.bookingItems)
+                    .where((0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(schema_1.bookingItems.booking_id, bookingId), (0, drizzle_orm_1.eq)(schema_1.bookingItems.item_type, 'room')));
+                if (itemRooms.length > 0) {
+                    return itemRooms;
+                }
+                const legacyRooms = yield database_1.database
                     .select({
                     room_type: schema_1.room.type,
                     num_rooms: schema_1.bookingRoomTypes.num_rooms,
@@ -198,7 +225,7 @@ class BookingRepository {
                     .from(schema_1.bookingRoomTypes)
                     .leftJoin(schema_1.room, (0, drizzle_orm_1.eq)(schema_1.bookingRoomTypes.roomTypeId, schema_1.room.id))
                     .where((0, drizzle_orm_1.eq)(schema_1.bookingRoomTypes.booking_id, bookingId));
-                return rooms;
+                return legacyRooms;
             }
             catch (error) {
                 console.error('Error fetching booking rooms:', error);
@@ -217,17 +244,21 @@ class BookingRepository {
                 // Calculate number of nights
                 const checkIn = new Date(booking.check_in_date);
                 const checkOut = new Date(booking.check_out_date);
-                const numNights = Math.ceil((checkOut.getTime() - checkIn.getTime()) / (1000 * 60 * 60 * 24));
-                // Calculate tax (assuming 10%)
-                const subtotal = parseFloat(booking.total_price);
-                const tax = subtotal * 0.10;
-                const total = subtotal + tax;
+                const numNights = Math.max(1, Math.ceil((checkOut.getTime() - checkIn.getTime()) / (1000 * 60 * 60 * 24)));
+                const bookingTotal = parseFloat(booking.total_price || '0');
+                const roomSubtotal = booking.rooms.reduce((sum, bookedRoom) => sum + parseFloat(bookedRoom.subtotal || '0'), 0);
+                const subtotal = parseFloat(booking.subtotal || '') || roomSubtotal || bookingTotal;
+                const tax = parseFloat(booking.tax_total || '') || 0;
+                const serviceFee = parseFloat(booking.service_fee_total || '') || 0;
+                const total = bookingTotal;
+                // Whatever the other lines do not explain is the discount the guest got.
+                const discount = Math.max(0, subtotal + serviceFee + tax - total);
                 // Generate invoice number
                 const invoiceNumber = `INV-${booking.id.substring(0, 8).toUpperCase()}-${new Date().getFullYear()}`;
                 // Calculate price per room type
                 const roomsWithPrices = booking.rooms.map(room => {
-                    const pricePerNight = subtotal / (numNights * room.num_rooms);
-                    const subtotal_room = pricePerNight * numNights * room.num_rooms;
+                    const pricePerNight = parseFloat(room.price_per_night || '') || subtotal / (numNights * room.num_rooms);
+                    const subtotal_room = parseFloat(room.subtotal || '') || pricePerNight * numNights * room.num_rooms;
                     return Object.assign(Object.assign({}, room), { price_per_night: pricePerNight.toFixed(2), subtotal: subtotal_room.toFixed(2) });
                 });
                 const invoice = {
@@ -249,6 +280,8 @@ class BookingRepository {
                     rooms: roomsWithPrices,
                     // Payment
                     subtotal: subtotal.toFixed(2),
+                    discount: discount.toFixed(2),
+                    service_fee: serviceFee.toFixed(2),
                     tax: tax.toFixed(2),
                     total: total.toFixed(2),
                     currency: booking.currency,

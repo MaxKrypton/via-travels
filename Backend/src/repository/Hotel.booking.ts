@@ -1,877 +1,956 @@
-// Repository (booking.repository.ts)
-import { Request, Response } from 'express';
+/**
+ * Booking lifecycle.
+ *
+ * Rewritten to close the defects in the original implementation:
+ *
+ *  - The client supplied `total_price` and the server billed it verbatim.
+ *    Pricing is now computed server-side and the quote is signed.
+ *  - `updateBooking` spread `req.body` into the row, so any authenticated user
+ *    could set `payment_status: 'completed'` on any booking. Guests can now
+ *    only change a small allowlist on bookings they own.
+ *  - Reads and cancellation took an id with no ownership check (IDOR).
+ *  - Creation was not transactional; a hand-rolled rollback could leave
+ *    orphaned rows. Everything now runs in one transaction.
+ *  - Confirmation never checked the amount actually paid.
+ *  - `processExpiredCheckouts()` re-credited inventory on every call and was
+ *    invoked from read paths. Expiry is now an idempotent scheduled job in
+ *    `availability.ts`.
+ */
+
+import { Request } from 'express';
+import { and, desc, eq, inArray } from 'drizzle-orm';
 import { HttpStatusCodes } from '../utils/helpers';
 import { database } from '../utils/config/database';
-import { and, eq, sql, lte, inArray } from 'drizzle-orm';
 import { DataResponse } from '../utils/types';
-import { bookings, bookingRoomTypes, room } from '../utils/config/schema';
-import { roomOperationsRepository } from './Hotel.pricing-availability';
 import {
-  IFlutterwavePaymentUserDetails,
-  paymentRepository,
-} from './FlutterwavePayment';
-import { hotelRepository } from './Hotels.basic-data';
+  bookingItems,
+  bookings,
+  commissionLedger,
+  hotels,
+  room,
+} from '../utils/config/schema';
+import { InventoryError, availabilityRepository } from './availability';
+import {
+  PricingError,
+  Quote,
+  QuoteLine,
+  pricingService,
+} from '../services/pricing';
+import { generateTxRef, paymentRepository } from './FlutterwavePayment';
+import { fromMinor, normalizeCurrency, toDecimalString, toMinor } from '../utils/money';
+import { parseStayDate, startOfTodayUtc } from '../utils/dates';
+import { sendBookingPaymentLinkEmail } from './sendEmails';
+import { DataResponse as Response } from '../utils/types';
 
-// Define types using Drizzle's type inference
-type NewBooking = typeof bookings.$inferInsert;
-type Booking = typeof bookings.$inferSelect;
-type BookingRoomType = typeof bookingRoomTypes.$inferSelect;
+/** How long inventory is held while the guest completes payment. */
+const PAYMENT_WINDOW_MS = 30 * 60 * 1000;
 
-export interface IBookingPayment {
-  amount: number | string;
-  currency: string;
-  redirect_url?: string;
-  name: string;
-  email: string;
-  phone_number: number | string;
-  customizationsTitle: string;
-  customizationsDescription: string;
-}
+/**
+ * Tolerance when comparing what was paid against what was quoted, in minor
+ * units. Providers occasionally round; anything larger is a real mismatch.
+ */
+const AMOUNT_TOLERANCE_MINOR = 1;
+
+/** Fields a guest may change on their own booking. Nothing money-related. */
+const GUEST_EDITABLE_FIELDS = ['cancellation_reason'] as const;
+
+export type CreateBookingInput = {
+  hotelId?: string;
+  checkIn: Date;
+  checkOut: Date;
+  rooms: { roomId: string; numRooms: number; numGuests: number }[];
+  tourism?: { entryId: string; quantity: number; date?: Date }[];
+  currency?: string;
+  itineraryId?: string;
+};
 
 class BookingRepository {
-  
-  async createBooking(req: Request): Promise<DataResponse> {
-    const { hotelId } = req.params;
-    const userId = req.user?.id as string;
-    const checkInDate = new Date(req.body.check_in_date);
-    const checkOutDate = new Date(req.body.check_out_date);
-    const roomTypes = req.body.roomTypes as {
-      roomtypeId: string;
-      num_rooms: number;
-      num_guests: number;
-    }[];
-    const preferredCurrency = (req.user?.preferred_currency || 'RWF') as string;
-    const total_price = req.body.total_price;
+  // ---------------------------------------------------------------------
+  // Quoting
+  // ---------------------------------------------------------------------
 
-    // Track state for rollback purposes
-    let createdBooking: any = null;
-    const createdBookingRoomTypes: any[] = [];
-    const inventoryUpdates: { roomTypeId: string; numRooms: number }[] = [];
+  /**
+   * Prices a prospective booking and checks availability, without reserving
+   * anything. The app calls this to render a total it can trust.
+   */
+  async quoteBooking(req: Request): Promise<DataResponse> {
+    try {
+      const input = this.parseBookingInput(req);
+      const currency = normalizeCurrency(
+        input.currency || req.user?.preferred_currency || 'RWF',
+      );
+
+      // Surface a sold-out room before quoting, so the guest gets the real
+      // reason rather than a price they cannot act on.
+      for (const line of input.rooms) {
+        const availability = await availabilityRepository.check(
+          line.roomId,
+          input.checkIn,
+          input.checkOut,
+          line.numGuests,
+          line.numRooms,
+        );
+        if (!availability.available) {
+          return {
+            data: { available: false, roomId: line.roomId, availability },
+            message: availability.reason ?? 'Those dates are not available',
+            status: HttpStatusCodes.BAD_REQUEST,
+          };
+        }
+      }
+
+      const quote = await pricingService.quote({
+        checkIn: input.checkIn,
+        checkOut: input.checkOut,
+        rooms: input.rooms,
+        tourism: input.tourism,
+        currency,
+      });
+
+      return {
+        data: { available: true, quote: this.serializeQuote(quote) },
+        message: 'Quote generated',
+        status: HttpStatusCodes.OK,
+      };
+    } catch (error) {
+      return this.toErrorResponse(error, 'Could not price this booking');
+    }
+  }
+
+  // ---------------------------------------------------------------------
+  // Creation
+  // ---------------------------------------------------------------------
+
+  /**
+   * Creates a booking, holding inventory for every requested night, then opens
+   * a payment session. Inventory reservation and the booking write share one
+   * transaction: either the guest holds every room, or none.
+   */
+  async createBooking(req: Request): Promise<DataResponse> {
+    const userId = req.user?.id;
+    if (!userId) {
+      return { data: null, message: 'Not authenticated', status: HttpStatusCodes.UNAUTHORIZED };
+    }
+
+    let input: CreateBookingInput;
+    let quote: Quote;
 
     try {
-      let totalRooms = 0;
-      let combinedCapacity = 0;
-      let totalGuests = 0;
+      input = this.parseBookingInput(req);
+      // Prices always come from the server. Anything the client sent is ignored.
+      quote = await pricingService.quote({
+        checkIn: input.checkIn,
+        checkOut: input.checkOut,
+        rooms: input.rooms,
+        tourism: input.tourism,
+        currency: normalizeCurrency(input.currency || req.user?.preferred_currency || 'RWF'),
+      });
+    } catch (error) {
+      return this.toErrorResponse(error, 'Could not price this booking');
+    }
 
-      // Step 1: Sequential availability check for all room types (read-only check first)
-      console.log(`Processing multi-booking for user ${userId}: ${roomTypes.length} room types`);
+    const txRef = generateTxRef();
+    const now = new Date();
+    const holdExpiresAt = new Date(now.getTime() + PAYMENT_WINDOW_MS);
+    // The hotel comes from the rooms, never from the address: the payout follows it.
+    const hotelId = this.primaryHotelId(quote);
+    if (input.rooms.length > 0 && input.hotelId && quote.lines.some((l) => l.supplierHotelId && l.supplierHotelId !== input.hotelId)) {
+      return { data: null, message: 'Those rooms belong to a different hotel', status: HttpStatusCodes.BAD_REQUEST };
+    }
 
-      for (let i = 0; i < roomTypes.length; i++) {
-        const { roomtypeId, num_rooms, num_guests } = roomTypes[i];
+    let bookingId: string;
 
-        console.log(`Checking availability for room type ${i + 1}/${roomTypes.length}: ${roomtypeId}`);
+    try {
+      bookingId = await database.transaction(async (tx) => {
+        // Reserve first: if any night is gone, we abort before writing anything.
+        // Always lock rooms in the same order, so two bookings cannot block each other.
+        const roomLines = [...quote.lines].sort((a, b) => String(a.roomId).localeCompare(String(b.roomId)));
+        for (const line of roomLines) {
+          if (line.itemType !== 'room' || !line.roomId) continue;
+          await availabilityRepository.reserve(
+            tx,
+            line.roomId,
+            line.startDate,
+            line.endDate,
+            line.quantity,
+          );
+        }
 
-        const availabilityCheck = await roomOperationsRepository.isRoomAvailableForPeriod(
-          roomtypeId,
-          checkInDate,
-          checkOutDate,
-          num_guests,
-          num_rooms,
+        const [created] = await tx
+          .insert(bookings)
+          .values({
+            user_id: userId,
+            hotel_id: hotelId ?? null,
+            check_in_date: input.checkIn,
+            check_out_date: input.checkOut,
+            total_price: toDecimalString(quote.totalMinor, quote.currency),
+            subtotal: toDecimalString(quote.subtotalMinor, quote.currency),
+            tax_total: toDecimalString(quote.taxMinor, quote.currency),
+            service_fee_total: toDecimalString(quote.serviceFeeMinor, quote.currency),
+            commission_total: toDecimalString(quote.commissionMinor, quote.currency),
+            currency: quote.currency,
+            tx_ref: txRef,
+            payment_status: 'pending',
+            status: 'pending_payment',
+            hold_expires_at: holdExpiresAt,
+            itinerary_id: input.itineraryId ?? null,
+          })
+          .returning({ id: bookings.id });
+
+        await tx.insert(bookingItems).values(
+          quote.lines.map((line) => ({
+            booking_id: created.id,
+            item_type: line.itemType,
+            room_id: line.roomId ?? null,
+            tourism_entry_id: line.tourismEntryId ?? null,
+            description: line.description,
+            supplier_hotel_id: line.supplierHotelId ?? null,
+            start_date: line.startDate,
+            end_date: line.endDate,
+            quantity: line.quantity,
+            num_guests: line.numGuests,
+            units: line.units,
+            unit_price: toDecimalString(line.unitPriceMinor, line.currency),
+            subtotal: toDecimalString(line.subtotalMinor, line.currency),
+            service_fee: toDecimalString(line.serviceFeeMinor, line.currency),
+            tax: toDecimalString(line.taxMinor, line.currency),
+            discount: toDecimalString(line.discountMinor, line.currency),
+            total: toDecimalString(line.totalMinor, line.currency),
+            commission: toDecimalString(line.commissionMinor, line.currency),
+            currency: line.currency,
+          })),
         );
 
-        if (!availabilityCheck.available) {
-          return {
-            data: null,
-            message: `Room type ${roomtypeId} is not available: ${availabilityCheck.reason}`,
-            status: HttpStatusCodes.BAD_REQUEST,
-          };
-        }
-
-        totalRooms += num_rooms;
-        totalGuests += num_guests;
-        combinedCapacity += availabilityCheck.details.totalCapacity;
+        return created.id;
+      });
+    } catch (error) {
+      if (error instanceof InventoryError) {
+        return { data: null, message: error.message, status: HttpStatusCodes.BAD_REQUEST };
       }
-
-      console.log(`All ${roomTypes.length} room types are available. Creating booking...`);
-
-      // Step 2: Initialize payment first (before creating booking records)
-      const paymentDetails: IFlutterwavePaymentUserDetails = {
-        amount: total_price,
-        currency: preferredCurrency,
-        name: req.user?.username as string,
-        email: req.user?.email as string,
-        phone_number: req.user?.phone_number || '',
-        customizationsTitle: `Hotel Booking - ${totalRooms} Room(s)`,
-        customizationsDescription: `Booking for ${totalGuests} guest(s) from ${checkInDate.toDateString()} to ${checkOutDate.toDateString()}`,
-      };
-
-      const hotelResponse = await hotelRepository.getHotelById(hotelId);
-      const paymentResponse = await paymentRepository.Payment(
-        paymentDetails,
-        hotelResponse.data.subaccount_id
-      ) as DataResponse;
-
-      if (paymentResponse.status !== HttpStatusCodes.OK) {
-        return {
-          data: null,
-          message: `Payment initialization failed: ${paymentResponse.message}`,
-          status: paymentResponse.status
-        };
-      }
-
-      console.log('Payment initialized successfully. Creating booking record...');
-
-      // Step 3: Create the main booking record with pending status
-      const bookingData: NewBooking = {
-        user_id: userId,
-        hotel_id: hotelId,
-        check_in_date: checkInDate,
-        check_out_date: checkOutDate,
-        total_price,
-        currency: preferredCurrency,
-        payment_status: 'pending',
-        tx_ref: paymentResponse.data?.tx_ref,
-      };
-
-      [createdBooking] = await database
-        .insert(bookings)
-        .values(bookingData)
-        .returning();
-
-      console.log(`Booking created with ID: ${createdBooking.id}. Creating room type entries...`);
-
-      // Step 4: Create booking room types entries one by one
-      for (let i = 0; i < roomTypes.length; i++) {
-        const { roomtypeId, num_rooms, num_guests } = roomTypes[i];
-
-        try {
-          const [bookingRoomType] = await database
-            .insert(bookingRoomTypes)
-            .values({
-              booking_id: createdBooking.id,
-              roomTypeId: roomtypeId,
-              num_rooms,
-              num_guests,
-            })
-            .returning();
-
-          createdBookingRoomTypes.push(bookingRoomType);
-          console.log(`Created booking room type entry ${i + 1}/${roomTypes.length}`);
-
-        } catch (error) {
-          console.error(`Failed to create booking room type entry for ${roomtypeId}:`, error);
-          // Rollback what we've created so far
-          await this.rollbackBookingCreation(createdBooking.id, createdBookingRoomTypes, inventoryUpdates);
-
-          return {
-            data: null,
-            message: `Failed to create booking room type entry: ${error}`,
-            status: HttpStatusCodes.INTERNAL_SERVER_ERROR,
-          };
-        }
-      }
-
-      console.log('All booking room type entries created. Updating inventory...');
-
-      // Step 5: Check and reserve inventory for each room type one by one
-      for (let i = 0; i < roomTypes.length; i++) {
-        const { roomtypeId, num_rooms, num_guests } = roomTypes[i];
-
-        console.log(`Checking and reserving inventory for room type ${i + 1}/${roomTypes.length}: ${roomtypeId}`);
-
-        const reservationResult = await this.checkAndReserveRoomInventory(
-          roomtypeId,
-          checkInDate,
-          checkOutDate,
-          num_guests,
-          num_rooms
-        );
-
-        if (!reservationResult.success) {
-          console.error(`Failed to reserve room type ${roomtypeId}: ${reservationResult.reason}`);
-          // Rollback everything created so far
-          await this.rollbackBookingCreation(createdBooking.id, createdBookingRoomTypes, inventoryUpdates);
-
-          return {
-            data: null,
-            message: `Failed to reserve room type ${roomtypeId}: ${reservationResult.reason}`,
-            status: HttpStatusCodes.BAD_REQUEST,
-          };
-        }
-
-        // Track successful inventory update for potential rollback
-        inventoryUpdates.push({ roomTypeId: roomtypeId, numRooms: num_rooms });
-        console.log(`Successfully reserved inventory for room type ${i + 1}/${roomTypes.length}: ${roomtypeId}`);
-      }
-
-      console.log('Multi-booking completed successfully!');
-
-      // Step 6: Return success response
-      return {
-        message: `Booking created successfully. Please complete payment in 30 minutes using checkout link to confirm your reservation.`,
-        data: {
-          checkout_url: paymentResponse.data?.checkout_link as string,
-          booking: createdBooking,
-          booking_room_types: createdBookingRoomTypes,
-          summary: {
-            booking_id: createdBooking.id,
-            rooms_booked: totalRooms,
-            guests_accommodated: totalGuests,
-            total_capacity: combinedCapacity,
-            room_type_breakdown: roomTypes.map(rt => ({
-              roomtypeId: rt.roomtypeId,
-              num_rooms: rt.num_rooms,
-              num_guests: rt.num_guests
-            }))
-          },
-        },
-        status: HttpStatusCodes.CREATED,
-      };
-
-    } catch (error: any) {
-      console.error('Error in createBooking:', error);
-
-      // Rollback any partial state
-      if (createdBooking) {
-        await this.rollbackBookingCreation(createdBooking.id, createdBookingRoomTypes, inventoryUpdates);
-      }
-
+      console.error('[booking] creation failed:', error);
       return {
         data: null,
-        message: `Booking creation failed: ${error?.message || error}`,
+        message: 'We could not hold those rooms. Please try again.',
         status: HttpStatusCodes.INTERNAL_SERVER_ERROR,
       };
     }
-  }
-  // Helper method to handle comprehensive rollback
-  private async rollbackBookingCreation(
-    bookingId: string,
-    createdBookingRoomTypes: any[],
-    inventoryUpdates: { roomTypeId: string; numRooms: number }[]
-  ): Promise<void> {
-    console.log(`Rolling back booking creation for booking ID: ${bookingId}`);
 
-    try {
-      // Step 1: Restore inventory (reverse order of operations)
-      for (const { roomTypeId, numRooms } of inventoryUpdates) {
-        try {
-          await roomOperationsRepository.increaseRoomInventory(roomTypeId, numRooms);
-          console.log(`Restored inventory for room type: ${roomTypeId}`);
-        } catch (error) {
-          console.error(`Failed to restore inventory for room type ${roomTypeId}:`, error);
-        }
-      }
+    // Payment session is opened after the hold exists, so a guest can never be
+    // sent to checkout for rooms we do not actually have.
+    const payment = await this.openPaymentSession(req, bookingId, txRef, quote, hotelId);
 
-      // Step 2: Delete booking room types (if any were created)
-      if (createdBookingRoomTypes.length > 0) {
-        try {
-          await database
-            .delete(bookingRoomTypes)
-            .where(eq(bookingRoomTypes.booking_id, bookingId));
-          console.log(`Deleted ${createdBookingRoomTypes.length} booking room type entries`);
-        } catch (error) {
-          console.error('Failed to delete booking room types:', error);
-        }
-      }
-
-      // Step 3: Delete main booking record
-      try {
-        await database
-          .delete(bookings)
-          .where(eq(bookings.id, bookingId));
-        console.log(`Deleted main booking record: ${bookingId}`);
-      } catch (error) {
-        console.error('Failed to delete main booking:', error);
-      }
-
-    } catch (error) {
-      console.error('Error during rollback:', error);
-      // Log this for manual intervention
-    }
-  }
-  // Helper method to check and reserve room inventory with better error handling
-  private async checkAndReserveRoomInventory(
-    roomTypeId: string,
-    checkInDate: Date,
-    checkOutDate: Date,
-    numGuests: number,
-    numRooms: number
-  ): Promise<{
-    success: boolean;
-    reason?: string;
-    details?: {
-      totalCapacity: number;
-      maxOccupancy: number;
-    };
-  }> {
-    try {
-      const availabilityCheck = await roomOperationsRepository.isRoomAvailableForPeriod(
-        roomTypeId,
-        checkInDate,
-        checkOutDate,
-        numGuests,
-        numRooms,
-      );
-
-      if (!availabilityCheck.available) {
-        return {
-          success: false,
-          reason: availabilityCheck.reason
-        };
-      }
-
-      // If available, attempt to reserve inventory
-      const inventoryUpdated = await roomOperationsRepository.decreaseRoomInventory(
-        roomTypeId,
-        numRooms,
-      );
-
-      if (!inventoryUpdated) {
-        return {
-          success: false,
-          reason: "Failed to reserve inventory - may have been taken by another booking"
-        };
-      }
-
+    if (!payment.ok) {
+      // Nothing was charged; give the rooms straight back rather than making
+      // the guest wait out the hold window.
+      await this.releaseAndMark(bookingId, 'expired', 'Payment session could not be opened');
       return {
-        success: true,
-        details: {
-          totalCapacity: availabilityCheck.details.totalCapacity,
-          maxOccupancy: availabilityCheck.details.maxOccupancy
-        }
-      };
-
-    } catch (error) {
-      console.error('Error in checkAndReserveRoomInventory:', error);
-      return {
-        success: false,
-        reason: `System error: ${error instanceof Error ? error.message : 'Unknown error'}`
-      };
-    }
-  }
-
-  // method to verify payment status for pending bookings
-  async verifyBookingPayment(req: Request): Promise<DataResponse> {
-    const { booking_id } = req.params;
-
-    try {
-      const [booking] = await database
-        .select()
-        .from(bookings)
-        .where(eq(bookings.id, booking_id));
-
-      if (!booking) {
-        return {
-          data: null,
-          message: 'Booking not found',
-          status: HttpStatusCodes.NOT_FOUND,
-        };
-      }
-
-      if (!booking.tx_ref) {
-        return {
-          data: null,
-          message: 'No transaction reference found for this booking',
-          status: HttpStatusCodes.BAD_REQUEST,
-        };
-      }
-
-      const transactionReference = booking.tx_ref;
-
-      // Verify payment with Flutterwave
-      const verificationResponse = (await paymentRepository.verifyPayment(
-        transactionReference,
-      )) as DataResponse;
-
-      if (verificationResponse.status === HttpStatusCodes.OK) {
-        // Only update if not already marked as completed
-        if (booking.payment_status !== 'completed') {
-          const [updatedBooking] = await database
-            .update(bookings)
-            .set({
-              payment_status: 'completed',
-              updated_at: new Date(),
-            })
-            .where(eq(bookings.id, booking_id))
-            .returning();
-
-          return {
-            message: `Payment verified and booking ${booking_id} confirmed`,
-            status: HttpStatusCodes.OK,
-            data: updatedBooking,
-          };
-        }
-
-        return {
-          message: 'Payment already verified for this booking',
-          status: HttpStatusCodes.OK,
-          data: booking,
-        };
-      }
-
-      return {
-        message: 'Payment verification failed',
+        data: null,
+        message: payment.message,
         status: HttpStatusCodes.BAD_REQUEST,
       };
-    } catch (error) {
-      return {
-        data: null,
-        message:
-          error instanceof Error
-            ? error.message
-            : 'Payment verification failed',
-        status: HttpStatusCodes.INTERNAL_SERVER_ERROR,
-      };
     }
+
+    const emailSent = await this.sendPaymentLink(req, bookingId, quote, payment.checkoutUrl, hotelId);
+
+    return {
+      message: emailSent
+        ? `Rooms held. We emailed your payment link to ${req.user?.email}.`
+        : 'Rooms held. Complete payment to confirm your booking.',
+      data: {
+        booking_id: bookingId,
+        checkout_url: payment.checkoutUrl,
+        tx_ref: txRef,
+        email_sent: emailSent,
+        hold_expires_at: holdExpiresAt.toISOString(),
+        quote: this.serializeQuote(quote),
+      },
+      status: HttpStatusCodes.CREATED,
+    };
   }
 
-  // Read - Get All User Bookings (with room types)
-  async getUserBookings(req: Request): Promise<DataResponse> {
-    const userId = req.params.userId;
-    this.processExpiredCheckouts();
-    try {
-      // Get bookings with their room types
-      const userBookings = await database
-        .select({
-          booking: bookings,
-          roomTypes: bookingRoomTypes,
-        })
-        .from(bookings)
-        .leftJoin(
-          bookingRoomTypes,
-          eq(bookings.id, bookingRoomTypes.booking_id),
-        )
-        .where(
-          and(eq(bookings.user_id, userId), eq(bookings.cancelled, false)),
-        );
+  // ---------------------------------------------------------------------
+  // Confirmation
+  // ---------------------------------------------------------------------
 
-      // Group room types by booking
-      const groupedBookings = userBookings.reduce(
-        (acc, item) => {
-          const bookingId = item.booking.id;
-          if (!acc[bookingId]) {
-            acc[bookingId] = {
-              ...item.booking,
-              room_types: [],
-            };
-          }
-          if (item.roomTypes) {
-            acc[bookingId].room_types.push(item.roomTypes);
-          }
-          return acc;
-        },
-        {} as Record<string, any>,
-      );
+  /**
+   * Confirms a booking against a verified payment.
+   *
+   * Shared by the webhook and the client-initiated verify call. Idempotent, and
+   * it checks that the amount actually paid matches the amount quoted — the
+   * original code confirmed on a successful status alone, so underpaying would
+   * have been accepted.
+   */
+  async confirmPaidBooking(params: {
+    txRef: string;
+    amountPaid?: number;
+    currencyPaid?: string;
+    providerReference?: string;
+  }): Promise<DataResponse> {
+    const { txRef, amountPaid, currencyPaid } = params;
 
-      return {
-        data: Object.values(groupedBookings),
-        message: 'User bookings fetched successfully',
-        status: HttpStatusCodes.OK,
-      };
-    } catch (error) {
-      return {
-        data: null,
-        message:
-          error instanceof Error ? error.message : 'An unknown error occurred',
-        status: HttpStatusCodes.INTERNAL_SERVER_ERROR,
-      };
-    }
-  }
-
-  // Read - Get Specific Booking (with room types)
-  async getSpecificBooking(req: Request): Promise<DataResponse> {
-    const bookingId = req.params.bookingId;
-
-    // Free up rooms
-    this.processExpiredCheckouts();
-    try {
-      const [booking] = await database
+    return database.transaction(async (tx) => {
+      const [booking] = await tx
         .select()
         .from(bookings)
-        .where(eq(bookings.id, bookingId));
+        .where(eq(bookings.tx_ref, txRef))
+        .limit(1)
+        // The webhook and the app often confirm at the same moment. Locking the row makes the
+        // second one wait and see "already confirmed", so commission is recorded once.
+        .for('update');
 
       if (!booking) {
-        return {
-          data: null,
-          message: 'Booking not found',
-          status: HttpStatusCodes.NOT_FOUND,
-        };
+        return { data: null, message: 'No booking for that reference', status: HttpStatusCodes.NOT_FOUND };
       }
 
-      // Get associated room types
-      const roomTypesData = await database
-        .select()
-        .from(bookingRoomTypes)
-        .where(eq(bookingRoomTypes.booking_id, bookingId));
-
-      return {
-        data: {
-          ...booking,
-          room_types: roomTypesData,
-        },
-        message: 'Booking fetched successfully',
-        status: HttpStatusCodes.OK,
-      };
-    } catch (error) {
-      return {
-        data: null,
-        message:
-          error instanceof Error ? error.message : 'An unknown error occurred',
-        status: HttpStatusCodes.INTERNAL_SERVER_ERROR,
-      };
-    }
-  }
-
-  // Update - Update Booking
-  async updateBooking(req: Request): Promise<DataResponse> {
-    const bookingId = req.params.bookingId;
-    const updateData = req.body;
-
-    // AutoProcess expired checkouts
-    this.processExpiredCheckouts();
-    try {
-      const [existingBooking] = await database
-        .select()
-        .from(bookings)
-        .where(eq(bookings.id, bookingId));
-
-      if (!existingBooking) {
-        return {
-          data: null,
-          message: 'Booking not found',
-          status: HttpStatusCodes.NOT_FOUND,
-        };
+      if (booking.status === 'confirmed' || booking.status === 'completed') {
+        return { data: booking, message: 'Booking already confirmed', status: HttpStatusCodes.OK };
       }
 
-      const updatedData: Partial<NewBooking> = {
-        ...updateData,
-        updated_at: new Date(),
-      };
-
-      const [updatedBooking] = await database
-        .update(bookings)
-        .set(updatedData)
-        .where(eq(bookings.id, bookingId))
-        .returning();
-
-      return {
-        data: updatedBooking,
-        message: 'Booking updated successfully',
-        status: HttpStatusCodes.OK,
-      };
-    } catch (error) {
-      return {
-        data: null,
-        message:
-          error instanceof Error ? error.message : 'An unknown error occurred',
-        status: HttpStatusCodes.INTERNAL_SERVER_ERROR,
-      };
-    }
-  }
-
-  // Update - Cancel Booking (Fixed to handle normalized tables)
-  async cancelBooking(req: Request): Promise<DataResponse> {
-    const bookingId = req.params.bookingId;
-    const { cancellation_reason } = req.body;
-    // AutoProcess Expired checkouts
-    this.processExpiredCheckouts();
-
-    try {
-      // Get existing booking
-      const [existingBooking] = await database
-        .select()
-        .from(bookings)
-        .where(eq(bookings.id, bookingId));
-
-      if (!existingBooking) {
+      if (booking.status === 'cancelled') {
         return {
-          data: null,
-          message: 'Booking not found',
-          status: HttpStatusCodes.NOT_FOUND,
-        };
-      }
-
-      if (existingBooking.cancelled) {
-        return {
-          data: null,
-          message: 'Booking is already cancelled',
+          data: booking,
+          message: 'This booking was cancelled; the payment needs a refund',
           status: HttpStatusCodes.BAD_REQUEST,
         };
       }
 
-      // Get associated room types for inventory update
-      const bookingRoomTypesData = await database
-        .select()
-        .from(bookingRoomTypes)
-        .where(eq(bookingRoomTypes.booking_id, bookingId));
+      // Underpayment guard.
+      if (amountPaid !== undefined) {
+        const paidCurrency = normalizeCurrency(currencyPaid || booking.currency);
+        const expectedMinor = toMinor(booking.total_price, booking.currency);
+        const paidMinor = toMinor(amountPaid, paidCurrency);
 
-      // Cancel booking
-      const [cancelledBooking] = await database
-        .update(bookings)
-        .set({
-          cancelled: true,
-          cancellation_timestamp: new Date(),
-          cancellation_reason,
-          updated_at: new Date(),
-        })
-        .where(eq(bookings.id, bookingId))
-        .returning();
-
-      // Update dynamic inventory - increase available rooms for each room type
-      let totalRoomsFreed = 0;
-      let totalGuestsAffected = 0;
-
-      for (const roomType of bookingRoomTypesData) {
-        const inventoryUpdated =
-          await roomOperationsRepository.increaseRoomInventory(
-            roomType.roomTypeId,
-            roomType.num_rooms,
-          );
-
-        if (!inventoryUpdated) {
-          console.error(
-            `Failed to update room inventory after cancellation for room type: ${roomType.roomTypeId}`,
-          );
-          // Log error but don't fail the cancellation
-        } else {
-          totalRoomsFreed += roomType.num_rooms;
-          totalGuestsAffected += roomType.num_guests;
+        if (paidCurrency !== normalizeCurrency(booking.currency)) {
+          return {
+            data: booking,
+            message: `Payment currency ${paidCurrency} does not match the booking currency ${booking.currency}`,
+            status: HttpStatusCodes.BAD_REQUEST,
+          };
+        }
+        if (paidMinor + AMOUNT_TOLERANCE_MINOR < expectedMinor) {
+          return {
+            data: booking,
+            message: `Underpayment: received ${amountPaid} ${paidCurrency}, expected ${booking.total_price}`,
+            status: HttpStatusCodes.BAD_REQUEST,
+          };
         }
       }
 
-      return {
-        data: {
-          ...cancelledBooking,
-          room_types: bookingRoomTypesData,
-          summary: {
-            rooms_freed: totalRoomsFreed,
-            guests_affected: totalGuestsAffected,
-            booking_period: {
-              check_in: existingBooking.check_in_date,
-              check_out: existingBooking.check_out_date,
-            },
-          },
-        },
-        message: `Booking cancelled: ${totalRoomsFreed} room(s) now available`,
-        status: HttpStatusCodes.OK,
-      };
-    } catch (error) {
-      return {
-        data: null,
-        message: error instanceof Error ? error.message : 'Cancellation failed',
-        status: HttpStatusCodes.INTERNAL_SERVER_ERROR,
-      };
-    }
-  }
+      // An expired hold may have released the rooms already; take them back
+      // before confirming, so a late payment cannot confirm a booking whose
+      // inventory has been resold.
+      if (booking.status === 'expired' || booking.inventory_released_at) {
+        const items = await tx
+          .select()
+          .from(bookingItems)
+          .where(and(eq(bookingItems.booking_id, booking.id), eq(bookingItems.item_type, 'room')));
 
-  async processExpiredCheckouts(): Promise<number> {
-    try {
-      const now = new Date();
-
-      // Find all active bookings where checkout time has passed
-      const expiredBookings = await database
-        .select({
-          booking: bookings,
-          roomTypes: bookingRoomTypes,
-        })
-        .from(bookings)
-        .leftJoin(
-          bookingRoomTypes,
-          eq(bookings.id, bookingRoomTypes.booking_id),
-        )
-        .where(
-          and(
-            eq(bookings.cancelled, false),
-            lte(bookings.check_out_date, now), // Checkout date/time has passed
-          ),
-        );
-
-      // Group by booking ID
-      const groupedExpiredBookings = expiredBookings.reduce(
-        (acc, item) => {
-          const bookingId = item.booking.id;
-          if (!acc[bookingId]) {
-            acc[bookingId] = {
-              booking: item.booking,
-              roomTypes: [],
+        try {
+          for (const item of items) {
+            if (!item.room_id) continue;
+            await availabilityRepository.reserve(
+              tx,
+              item.room_id,
+              item.start_date,
+              item.end_date,
+              item.quantity,
+            );
+          }
+        } catch (error) {
+          if (error instanceof InventoryError) {
+            return {
+              data: booking,
+              message:
+                'Payment arrived after the hold expired and the rooms have been taken. This booking needs a refund.',
+              status: HttpStatusCodes.BAD_REQUEST,
             };
           }
-          if (item.roomTypes) {
-            acc[bookingId].roomTypes.push(item.roomTypes);
-          }
-          return acc;
-        },
-        {} as Record<string, any>,
-      );
-
-      let totalRoomsFreed = 0;
-
-      // Process each expired booking
-      for (const { booking, roomTypes } of Object.values(
-        groupedExpiredBookings,
-      ) as any[]) {
-        // Free up rooms for each room type in the booking
-        for (const roomType of roomTypes) {
-          await database
-            .update(room)
-            .set({
-              available_inventory: sql`${room.available_inventory} + ${roomType.num_rooms}`,
-              updated_at: new Date(),
-            })
-            .where(eq(room.id, roomType.roomTypeId));
-
-          totalRoomsFreed += roomType.num_rooms;
+          throw error;
         }
 
-        // Mark booking as processed
-        await database
+        await tx
           .update(bookings)
-          .set({
-            updated_at: new Date(),
-          })
+          .set({ inventory_released_at: null })
           .where(eq(bookings.id, booking.id));
       }
 
-      return totalRoomsFreed;
-    } catch (error) {
-      console.error('Error processing expired checkouts:', error);
-      return 0;
-    }
-  }
-
-  async processExpiredPendingPayments(): Promise<number> {
-    try {
-      const now = new Date();
-      const thirtyMinutesAgo = new Date(now.getTime() - 30 * 60 * 1000); // 30 minutes ago
-
-      // Find all bookings that are:
-      // 1. Created more than 30 minutes ago
-      // 2. Still have pending payment status
-      // 3. Not already cancelled
-      const expiredPendingBookings = await database
-        .select({
-          booking: bookings,
-          roomTypes: bookingRoomTypes,
+      const confirmedAt = new Date();
+      const [confirmed] = await tx
+        .update(bookings)
+        .set({
+          status: 'confirmed',
+          payment_status: 'completed',
+          cancelled: false,
+          confirmed_at: confirmedAt,
+          hold_expires_at: null,
+          updated_at: confirmedAt,
         })
-        .from(bookings)
-        .leftJoin(
-          bookingRoomTypes,
-          eq(bookings.id, bookingRoomTypes.booking_id),
-        )
-        .where(
-          and(
-            eq(bookings.payment_status, 'pending'),
-            eq(bookings.cancelled, false),
-            sql`${bookings.created_at} <= ${thirtyMinutesAgo.toISOString()}`, // Created more than 30 minutes ago
-          ),
-        );
+        .where(eq(bookings.id, booking.id))
+        .returning();
 
-      // Group by booking ID
-      const groupedExpiredBookings = expiredPendingBookings.reduce(
-        (acc, item) => {
-          const bookingId = item.booking.id;
-          if (!acc[bookingId]) {
-            acc[bookingId] = {
-              booking: item.booking,
-              roomTypes: [],
-            };
-          }
-          if (item.roomTypes) {
-            acc[bookingId].roomTypes.push(item.roomTypes);
-          }
-          return acc;
-        },
-        {} as Record<string, any>,
-      );
+      await this.accrueCommission(tx, booking.id);
 
-      let totalBookingsProcessed = 0;
-      let totalRoomsFreed = 0;
-
-      // Process each expired booking
-      for (const { booking, roomTypes } of Object.values(
-        groupedExpiredBookings,
-      ) as any[]) {
-        try {
-          // Mark booking as cancelled due to payment timeout
-          await database
-            .update(bookings)
-            .set({
-              cancelled: true,
-              payment_status: 'failed',
-              cancellation_timestamp: new Date(),
-              cancellation_reason:
-                'Payment timeout - booking expired after 30 minutes',
-              updated_at: new Date(),
-            })
-            .where(eq(bookings.id, booking.id));
-
-          // Free up the rooms by increasing available inventory for each room type
-          for (const roomType of roomTypes) {
-            const inventoryUpdated =
-              await roomOperationsRepository.increaseRoomInventory(
-                roomType.roomTypeId,
-                roomType.num_rooms,
-              );
-
-            if (inventoryUpdated) {
-              totalRoomsFreed += roomType.num_rooms;
-            } else {
-              console.error(
-                `Failed to update inventory for expired booking room type: ${roomType.roomTypeId}`,
-              );
-            }
-          }
-
-          totalBookingsProcessed++;
-          console.log(
-            `Expired booking processed: ${booking.id} - ${roomTypes.reduce((sum: number, rt: any) => sum + rt.num_rooms, 0)} room(s) freed`,
-          );
-        } catch (error) {
-          console.error(
-            `Error processing expired booking ${booking.id}:`,
-            error,
-          );
-        }
-      }
-
-      if (totalBookingsProcessed > 0) {
-        console.log(
-          `Processed ${totalBookingsProcessed} expired bookings, freed up ${totalRoomsFreed} room(s)`,
-        );
-      }
-
-      return totalBookingsProcessed;
-    } catch (error) {
-      console.error('Error processing expired pending payments:', error);
-      return 0;
-    }
+      return { data: confirmed, message: 'Booking confirmed', status: HttpStatusCodes.OK };
+    });
   }
 
-  async getHotelBookings(req: Request): Promise<DataResponse> {
-    try {
-      const { hotel_id } = req.query;
+  /**
+   * Client-initiated verification. Asks the provider what happened, then routes
+   * through the same confirmation path the webhook uses.
+   */
+  async verifyBookingPayment(req: Request): Promise<DataResponse> {
+    const bookingId = req.params.booking_id ?? req.params.bookingId;
 
-      if (!hotel_id) {
-        return {
-          data: null,
-          message: 'Hotel ID is required',
-          status: HttpStatusCodes.BAD_REQUEST,
-        };
-      }
+    const access = await this.assertCanAccess(req, bookingId);
+    if (!access.ok) return access.response;
 
-      // Get all bookings for the hotel
-      const hotelBookings = await database
-        .select()
-        .from(bookings)
-        .where(eq(bookings.hotel_id, hotel_id as string));
+    const booking = access.booking;
+    if (!booking.tx_ref) {
+      return { data: null, message: 'This booking has no payment reference', status: HttpStatusCodes.BAD_REQUEST };
+    }
+    if (booking.status === 'confirmed' || booking.status === 'completed') {
+      return { data: booking, message: 'Booking already confirmed', status: HttpStatusCodes.OK };
+    }
 
-      return {
-        data: hotelBookings,
-        message: 'Hotel bookings retrieved successfully',
-        status: HttpStatusCodes.OK,
-      };
-    } catch (error: any) {
-      console.error('Error fetching hotel bookings:', error);
+    const verification = await paymentRepository.verifyPayment(booking.tx_ref);
+    if (!verification || verification.status !== HttpStatusCodes.OK) {
       return {
         data: null,
-        message: `Failed to retrieve hotel bookings: ${error?.message || error}`,
-        status: HttpStatusCodes.INTERNAL_SERVER_ERROR,
+        message: verification?.message || 'Payment has not completed yet',
+        status: HttpStatusCodes.BAD_REQUEST,
       };
+    }
+
+    const paid = verification.data ?? {};
+    return this.confirmPaidBooking({
+      txRef: booking.tx_ref,
+      amountPaid: paid.amount,
+      currencyPaid: paid.currency,
+      providerReference: paid.flw_ref ?? paid.id,
+    });
+  }
+
+  // ---------------------------------------------------------------------
+  // Reads (all ownership-scoped)
+  // ---------------------------------------------------------------------
+
+  async getUserBookings(req: Request): Promise<DataResponse> {
+    const requestedUserId = req.params.userId;
+    const actingUserId = req.user?.id;
+
+    if (!actingUserId) {
+      return { data: null, message: 'Not authenticated', status: HttpStatusCodes.UNAUTHORIZED };
+    }
+    // Guests may only read their own bookings. This was the IDOR: the id came
+    // straight from the URL with no comparison against the caller.
+    if (requestedUserId && requestedUserId !== actingUserId && req.user?.role !== 'via-admin') {
+      return { data: null, message: 'You can only view your own bookings', status: HttpStatusCodes.FORBIDDEN };
+    }
+
+    try {
+      const rows = await database
+        .select()
+        .from(bookings)
+        .where(eq(bookings.user_id, requestedUserId || actingUserId))
+        .orderBy(desc(bookings.created_at));
+
+      const detailed = await this.attachItems(rows);
+      return { data: detailed, message: 'Bookings fetched', status: HttpStatusCodes.OK };
+    } catch (error) {
+      return this.toErrorResponse(error, 'Could not load bookings');
     }
   }
 
+  async getSpecificBooking(req: Request): Promise<DataResponse> {
+    const access = await this.assertCanAccess(req, req.params.bookingId);
+    if (!access.ok) return access.response;
 
+    const [detailed] = await this.attachItems([access.booking]);
+    return { data: detailed, message: 'Booking fetched', status: HttpStatusCodes.OK };
+  }
+
+  // ---------------------------------------------------------------------
+  // Mutations
+  // ---------------------------------------------------------------------
+
+  /**
+   * Guests may only touch an allowlist of non-financial fields on their own
+   * booking. Dates, prices and payment status are deliberately not editable —
+   * changing dates means re-quoting and re-reserving, which is a new booking.
+   */
+  async updateBooking(req: Request): Promise<DataResponse> {
+    const access = await this.assertCanAccess(req, req.params.bookingId);
+    if (!access.ok) return access.response;
+
+    const updates: Record<string, unknown> = {};
+    for (const field of GUEST_EDITABLE_FIELDS) {
+      if (field in req.body) updates[field] = req.body[field];
+    }
+
+    if (Object.keys(updates).length === 0) {
+      return {
+        data: null,
+        message: `Nothing to update. Editable fields: ${GUEST_EDITABLE_FIELDS.join(', ')}. To change dates or rooms, cancel and rebook.`,
+        status: HttpStatusCodes.BAD_REQUEST,
+      };
+    }
+
+    const [updated] = await database
+      .update(bookings)
+      .set({ ...updates, updated_at: new Date() })
+      .where(eq(bookings.id, access.booking.id))
+      .returning();
+
+    return { data: updated, message: 'Booking updated', status: HttpStatusCodes.OK };
+  }
+
+  async cancelBooking(req: Request): Promise<DataResponse> {
+    const access = await this.assertCanAccess(req, req.params.bookingId);
+    if (!access.ok) return access.response;
+
+    const booking = access.booking;
+    if (booking.status === 'cancelled' || booking.status === 'expired') {
+      return { data: booking, message: 'Booking is already cancelled', status: HttpStatusCodes.BAD_REQUEST };
+    }
+    if (booking.status === 'completed') {
+      return { data: booking, message: 'Completed stays cannot be cancelled', status: HttpStatusCodes.BAD_REQUEST };
+    }
+
+    const reason = String(req.body?.cancellation_reason || 'Cancelled by guest').slice(0, 500);
+    const now = new Date();
+
+    const result = await database.transaction(async (tx) => {
+      const roomsFreed = await availabilityRepository.releaseForBooking(tx, booking.id);
+
+      const [cancelled] = await tx
+        .update(bookings)
+        .set({
+          status: 'cancelled',
+          cancelled: true,
+          cancellation_timestamp: now,
+          cancellation_reason: reason,
+          updated_at: now,
+        })
+        .where(eq(bookings.id, booking.id))
+        .returning();
+
+      // A cancelled booking earns nothing; reverse any accrual.
+      await tx
+        .update(commissionLedger)
+        .set({ state: 'reversed' })
+        .where(eq(commissionLedger.booking_id, booking.id));
+
+      return { cancelled, roomsFreed };
+    });
+
+    return {
+      data: {
+        ...result.cancelled,
+        rooms_freed: result.roomsFreed,
+        // Refund is not automated yet; surfacing it beats silently implying one.
+        refund_status: booking.payment_status === 'completed' ? 'manual_review' : 'not_applicable',
+      },
+      message:
+        booking.payment_status === 'completed'
+          ? `Booking cancelled. ${result.roomsFreed} room(s) released. Our team will process your refund.`
+          : `Booking cancelled. ${result.roomsFreed} room(s) released.`,
+      status: HttpStatusCodes.OK,
+    };
+  }
+
+  // ---------------------------------------------------------------------
+  // Hotel-facing
+  // ---------------------------------------------------------------------
+
+  async getHotelBookings(req: Request): Promise<DataResponse> {
+    const hotelId = (req.query.hotel_id as string) || (req as any).hotel?.id;
+    if (!hotelId) {
+      return { data: null, message: 'Hotel ID is required', status: HttpStatusCodes.BAD_REQUEST };
+    }
+
+    // The route has already checked that the caller manages this hotel.
+    const scopedHotelId = (req as any).hotel?.id;
+    if (req.user?.role !== 'via-admin' && scopedHotelId && scopedHotelId !== hotelId) {
+      return { data: null, message: 'You can only view your own hotel bookings', status: HttpStatusCodes.FORBIDDEN };
+    }
+
+    try {
+      const rows = await database
+        .select()
+        .from(bookings)
+        .where(eq(bookings.hotel_id, hotelId))
+        .orderBy(desc(bookings.created_at));
+
+      return { data: await this.attachItems(rows), message: 'Hotel bookings retrieved', status: HttpStatusCodes.OK };
+    } catch (error) {
+      return this.toErrorResponse(error, 'Could not load hotel bookings');
+    }
+  }
+
+  // ---------------------------------------------------------------------
+  // Internals
+  // ---------------------------------------------------------------------
+
+  private parseBookingInput(req: Request): CreateBookingInput {
+    const body = req.body ?? {};
+    const checkIn = parseStayDate(body.check_in_date ?? body.checkIn, 'check_in_date');
+    const checkOut = parseStayDate(body.check_out_date ?? body.checkOut, 'check_out_date');
+
+    if (checkOut <= checkIn) {
+      throw new PricingError('Check-out must be after check-in');
+    }
+    if (checkIn < startOfTodayUtc()) {
+      throw new PricingError('Check-in cannot be in the past');
+    }
+
+    const rawRooms = Array.isArray(body.roomTypes)
+      ? body.roomTypes
+      : Array.isArray(body.rooms)
+        ? body.rooms
+        : [];
+
+    const rooms = rawRooms.map((entry: any) => {
+      const roomId = entry.roomtypeId ?? entry.roomTypeId ?? entry.roomId ?? entry.room_id;
+      if (!roomId) throw new PricingError('Each room selection needs a room id');
+      return {
+        roomId: String(roomId),
+        numRooms: Math.trunc(Number(entry.num_rooms ?? entry.numRooms ?? 1)),
+        numGuests: Math.trunc(Number(entry.num_guests ?? entry.numGuests ?? 1)),
+      };
+    });
+
+    const rawTourism = Array.isArray(body.tourism) ? body.tourism : [];
+    const tourism = rawTourism.map((entry: any) => {
+      const entryId = entry.entryId ?? entry.entry_id ?? entry.id;
+      if (!entryId) throw new PricingError('Each activity needs an entry id');
+      return {
+        entryId: String(entryId),
+        quantity: Math.trunc(Number(entry.quantity ?? 1)),
+        date: entry.date ? parseStayDate(entry.date, 'activity date') : undefined,
+      };
+    });
+
+    if (rooms.length === 0 && tourism.length === 0) {
+      throw new PricingError('Select at least one room or activity');
+    }
+
+    return {
+      hotelId: req.params.hotelId || body.hotel_id || undefined,
+      checkIn,
+      checkOut,
+      rooms,
+      tourism,
+      currency: body.currency,
+      itineraryId: body.itinerary_id ?? body.itineraryId,
+    };
+  }
+
+  /** The hotel a booking is primarily against, for single-property stays. */
+  private primaryHotelId(quote: Quote): string | undefined {
+    const hotelIds = new Set(
+      quote.lines.map((line) => line.supplierHotelId).filter(Boolean) as string[],
+    );
+    return hotelIds.size === 1 ? [...hotelIds][0] : undefined;
+  }
+
+  private platformShareMinor(quote: Quote): number {
+    const hotelPayout = quote.lines
+      .filter((line) => line.itemType === 'room')
+      .reduce((sum, line) => sum + line.totalMinor - line.commissionMinor, 0);
+    return quote.totalMinor - hotelPayout;
+  }
+
+  private async openPaymentSession(
+    req: Request,
+    bookingId: string,
+    txRef: string,
+    quote: Quote,
+    hotelId?: string,
+  ): Promise<{ ok: true; checkoutUrl: string } | { ok: false; message: string }> {
+    let subAccountId: string | undefined;
+    if (hotelId) {
+      const [hotel] = await database
+        .select({ subaccount: hotels.subaccount_id })
+        .from(hotels)
+        .where(eq(hotels.id, hotelId))
+        .limit(1);
+      subAccountId = hotel?.subaccount ?? undefined;
+    }
+
+    const roomCount = quote.lines
+      .filter((l) => l.itemType === 'room')
+      .reduce((sum, l) => sum + l.quantity, 0);
+    const guestCount = quote.lines.reduce((sum, l) => sum + l.numGuests, 0);
+
+    const response = await paymentRepository.Payment(
+      {
+        amount: fromMinor(quote.totalMinor, quote.currency),
+        currency: quote.currency,
+        name: req.user?.username as string,
+        email: req.user?.email as string,
+        phone_number: req.user?.phone_number || '',
+        customizationsTitle: roomCount > 0 ? `Via Travels — ${roomCount} room(s)` : 'Via Travels booking',
+        customizationsDescription: `${guestCount} guest(s), ${quote.nights} night(s)`,
+        tx_ref: txRef,
+      },
+      subAccountId,
+      subAccountId
+        ? {
+            subAccountId,
+            // Everything except the hotel's own rooms stays with Via: its commission, plus
+            // money for permits and activities that belongs to other suppliers.
+            commissionAmount: fromMinor(this.platformShareMinor(quote), quote.currency),
+          }
+        : undefined,
+    );
+
+    const checkoutUrl = response?.data?.checkout_link;
+    if (!response || response.status !== HttpStatusCodes.OK || !checkoutUrl) {
+      return { ok: false, message: response?.message || 'Could not start payment' };
+    }
+    return { ok: true, checkoutUrl };
+  }
+
+  private async sendPaymentLink(
+    req: Request,
+    bookingId: string,
+    quote: Quote,
+    checkoutLink: string,
+    hotelId?: string,
+  ): Promise<boolean> {
+    try {
+      let hotelName = 'Your trip';
+      if (hotelId) {
+        const [hotel] = await database
+          .select({ name: hotels.name })
+          .from(hotels)
+          .where(eq(hotels.id, hotelId))
+          .limit(1);
+        hotelName = hotel?.name ?? hotelName;
+      }
+
+      await sendBookingPaymentLinkEmail({
+        email: req.user?.email as string,
+        firstname: req.user?.username as string,
+        hotelName,
+        amount: toDecimalString(quote.totalMinor, quote.currency),
+        currency: quote.currency,
+        checkoutLink,
+        checkInDate: quote.checkIn,
+        checkOutDate: quote.checkOut,
+        roomsBooked: quote.lines.filter((l) => l.itemType === 'room').reduce((s, l) => s + l.quantity, 0),
+        guests: quote.lines.reduce((s, l) => s + l.numGuests, 0),
+        bookingId,
+      });
+      return true;
+    } catch (error) {
+      // A failed email must never fail the booking — the guest still has the
+      // checkout link in the API response.
+      console.error('[booking] payment link email failed:', error);
+      return false;
+    }
+  }
+
+  /** Records what Via earned and what each supplier is owed. Idempotent. */
+  private async accrueCommission(tx: any, bookingId: string): Promise<void> {
+    const existing = await tx
+      .select({ id: commissionLedger.id })
+      .from(commissionLedger)
+      .where(eq(commissionLedger.booking_id, bookingId))
+      .limit(1);
+    if (existing.length > 0) return;
+
+    const items = await tx
+      .select()
+      .from(bookingItems)
+      .where(eq(bookingItems.booking_id, bookingId));
+
+    if (items.length === 0) return;
+
+    await tx.insert(commissionLedger).values(
+      items.map((item: any) => {
+        const grossMinor = toMinor(item.total, item.currency);
+        const commissionMinor = toMinor(item.commission, item.currency);
+        const rate = grossMinor > 0 ? (commissionMinor / grossMinor) * 100 : 0;
+        return {
+          booking_id: bookingId,
+          booking_item_id: item.id,
+          hotel_id: item.supplier_hotel_id ?? null,
+          gross_amount: item.total,
+          commission_rate: rate.toFixed(2),
+          commission_amount: item.commission,
+          supplier_payout: toDecimalString(grossMinor - commissionMinor, item.currency),
+          currency: item.currency,
+          state: 'accrued',
+        };
+      }),
+    );
+  }
+
+  /** Releases a booking's rooms and marks it terminal. Used on failure paths. */
+  private async releaseAndMark(
+    bookingId: string,
+    status: 'expired' | 'cancelled',
+    reason: string,
+  ): Promise<void> {
+    try {
+      await database.transaction(async (tx) => {
+        await availabilityRepository.releaseForBooking(tx, bookingId);
+        await tx
+          .update(bookings)
+          .set({
+            status,
+            payment_status: 'failed',
+            cancelled: true,
+            cancellation_timestamp: new Date(),
+            cancellation_reason: reason,
+            updated_at: new Date(),
+          })
+          .where(eq(bookings.id, bookingId));
+      });
+    } catch (error) {
+      // Worth alerting on: rooms may stay held until the expiry sweeper runs.
+      console.error(`[booking] could not release booking ${bookingId}:`, error);
+    }
+  }
+
+  /**
+   * Loads a booking and checks the caller may see it. Returns a ready-made
+   * error response rather than a boolean, so callers cannot forget to handle it.
+   */
+  private async assertCanAccess(
+    req: Request,
+    bookingId: string,
+  ): Promise<
+    | { ok: true; booking: typeof bookings.$inferSelect }
+    | { ok: false; response: DataResponse }
+  > {
+    if (!bookingId) {
+      return { ok: false, response: { data: null, message: 'Booking id is required', status: HttpStatusCodes.BAD_REQUEST } };
+    }
+    const userId = req.user?.id;
+    if (!userId) {
+      return { ok: false, response: { data: null, message: 'Not authenticated', status: HttpStatusCodes.UNAUTHORIZED } };
+    }
+
+    const [booking] = await database
+      .select()
+      .from(bookings)
+      .where(eq(bookings.id, bookingId))
+      .limit(1);
+
+    if (!booking) {
+      return { ok: false, response: { data: null, message: 'Booking not found', status: HttpStatusCodes.NOT_FOUND } };
+    }
+
+    const isOwner = booking.user_id === userId;
+    const isAdmin = req.user?.role === 'via-admin';
+    const managesHotel =
+      !!(req as any).hotel?.id && (req as any).hotel.id === booking.hotel_id;
+
+    if (!isOwner && !isAdmin && !managesHotel) {
+      // Deliberately "not found" rather than "forbidden": confirming a booking
+      // exists would let an attacker enumerate ids.
+      return { ok: false, response: { data: null, message: 'Booking not found', status: HttpStatusCodes.NOT_FOUND } };
+    }
+
+    return { ok: true, booking };
+  }
+
+  private async attachItems(rows: (typeof bookings.$inferSelect)[]) {
+    if (rows.length === 0) return [];
+
+    const items = await database
+      .select()
+      .from(bookingItems)
+      .where(inArray(bookingItems.booking_id, rows.map((r) => r.id)));
+
+    const roomIds = items.map((i) => i.room_id).filter(Boolean) as string[];
+    const roomRows = roomIds.length
+      ? await database
+          .select({ id: room.id, type: room.type, hotelId: room.hotel_id })
+          .from(room)
+          .where(inArray(room.id, roomIds))
+      : [];
+    const roomById = new Map(roomRows.map((r) => [r.id, r]));
+
+    const hotelIds = [...new Set(rows.map((r) => r.hotel_id).filter(Boolean) as string[])];
+    const hotelRows = hotelIds.length
+      ? await database
+          .select({ id: hotels.id, name: hotels.name, city: hotels.city })
+          .from(hotels)
+          .where(inArray(hotels.id, hotelIds))
+      : [];
+    const hotelById = new Map(hotelRows.map((h) => [h.id, h]));
+
+    const itemsByBooking = new Map<string, typeof items>();
+    items.forEach((item) => {
+      const list = itemsByBooking.get(item.booking_id) ?? [];
+      list.push(item);
+      itemsByBooking.set(item.booking_id, list);
+    });
+
+    return rows.map((booking) => ({
+      ...booking,
+      hotel: booking.hotel_id ? hotelById.get(booking.hotel_id) ?? null : null,
+      items: (itemsByBooking.get(booking.id) ?? []).map((item) => ({
+        ...item,
+        room: item.room_id ? roomById.get(item.room_id) ?? null : null,
+      })),
+      // Kept so existing clients that read `room_types` keep working.
+      room_types: (itemsByBooking.get(booking.id) ?? [])
+        .filter((item) => item.item_type === 'room')
+        .map((item) => ({
+          roomTypeId: item.room_id,
+          num_rooms: item.quantity,
+          num_guests: item.num_guests,
+        })),
+    }));
+  }
+
+  /** Quote in wire form: decimal strings, so the client never does money math. */
+  private serializeQuote(quote: Quote) {
+    return {
+      currency: quote.currency,
+      check_in: quote.checkIn.toISOString(),
+      check_out: quote.checkOut.toISOString(),
+      nights: quote.nights,
+      subtotal: quote.display.subtotal,
+      discount: quote.display.discount,
+      service_fee: quote.display.serviceFee,
+      tax: quote.display.tax,
+      total: quote.display.total,
+      expires_at: quote.expiresAt.toISOString(),
+      signature: quote.signature,
+      lines: quote.lines.map((line: QuoteLine) => ({
+        item_type: line.itemType,
+        room_id: line.roomId,
+        tourism_entry_id: line.tourismEntryId,
+        description: line.description,
+        quantity: line.quantity,
+        num_guests: line.numGuests,
+        units: line.units,
+        unit_price: toDecimalString(line.unitPriceMinor, line.currency),
+        subtotal: toDecimalString(line.subtotalMinor, line.currency),
+        discount: toDecimalString(line.discountMinor, line.currency),
+        service_fee: toDecimalString(line.serviceFeeMinor, line.currency),
+        tax: toDecimalString(line.taxMinor, line.currency),
+        total: toDecimalString(line.totalMinor, line.currency),
+        currency: line.currency,
+      })),
+    };
+  }
+
+  private toErrorResponse(error: unknown, fallback: string): DataResponse {
+    if (error instanceof PricingError || error instanceof InventoryError) {
+      return { data: null, message: error.message, status: HttpStatusCodes.BAD_REQUEST };
+    }
+    if (error instanceof Error && /required|valid date|after check-in/i.test(error.message)) {
+      return { data: null, message: error.message, status: HttpStatusCodes.BAD_REQUEST };
+    }
+    console.error(`[booking] ${fallback}:`, error);
+    return { data: null, message: fallback, status: HttpStatusCodes.INTERNAL_SERVER_ERROR };
+  }
 }
-
 
 export const bookingRepository = new BookingRepository();

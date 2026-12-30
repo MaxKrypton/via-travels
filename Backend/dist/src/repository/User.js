@@ -160,6 +160,7 @@ class AuthenticationRepository {
                 email_verified: schema_1.userTable.email_verified,
                 user_created_at: schema_1.userTable.created_at,
                 user_updated_at: schema_1.userTable.updated_at,
+                role: schema_1.userRolesTable.roles,
                 // Profile fields (will be null if no profile exists)
                 profileId: schema_1.userProfiles.id,
                 firstName: schema_1.userProfiles.first_name,
@@ -174,6 +175,7 @@ class AuthenticationRepository {
             })
                 .from(schema_1.userTable)
                 .leftJoin(schema_1.userProfiles, (0, drizzle_orm_1.eq)(schema_1.userTable.id, schema_1.userProfiles.user_id))
+                .leftJoin(schema_1.userRolesTable, (0, drizzle_orm_1.eq)(schema_1.userTable.id, schema_1.userRolesTable.user_id))
                 .where((0, drizzle_orm_1.eq)(schema_1.userTable.email, email))
                 .limit(1);
             return userWithProfile[0];
@@ -201,6 +203,28 @@ class AuthenticationRepository {
             return user[0];
         });
     }
+    findUserByIdForAuth(userId) {
+        return __awaiter(this, void 0, void 0, function* () {
+            const user = yield database_1.database
+                .select({
+                id: schema_1.userTable.id,
+                username: schema_1.userTable.username,
+                email: schema_1.userTable.email,
+                password: schema_1.userTable.password,
+                email_verified: schema_1.userTable.email_verified,
+                preferred_language: schema_1.userProfiles.preferred_language,
+                preferred_currency: schema_1.userProfiles.preferred_currency,
+                phone_number: schema_1.userProfiles.phone_number,
+                role: schema_1.userRolesTable.roles
+            })
+                .from(schema_1.userTable)
+                .leftJoin(schema_1.userProfiles, (0, drizzle_orm_1.eq)(schema_1.userTable.id, schema_1.userProfiles.user_id))
+                .leftJoin(schema_1.userRolesTable, (0, drizzle_orm_1.eq)(schema_1.userTable.id, schema_1.userRolesTable.user_id))
+                .where((0, drizzle_orm_1.eq)(schema_1.userTable.id, userId))
+                .limit(1);
+            return user[0];
+        });
+    }
     findUserById(userId) {
         return __awaiter(this, void 0, void 0, function* () {
             const user = yield database_1.database
@@ -219,24 +243,32 @@ class AuthenticationRepository {
     }
     generateToken(email) {
         return __awaiter(this, void 0, void 0, function* () {
-            const token = jsonwebtoken_1.default.sign({ email }, helpers_2.SECRETS.ACCESS_TOKEN_SECRET, { expiresIn: '7d' });
-            return token;
+            return jsonwebtoken_1.default.sign({ email, purpose: 'access' }, helpers_2.SECRETS.ACCESS_TOKEN_SECRET, { expiresIn: '7d' });
         });
+    }
+    // Each token says what it is for, so an emailed link can never double as a login session.
+    generateVerifyToken(email) {
+        return __awaiter(this, void 0, void 0, function* () {
+            return jsonwebtoken_1.default.sign({ email, purpose: 'verify' }, helpers_2.SECRETS.ACCESS_TOKEN_SECRET, { expiresIn: '7d' });
+        });
+    }
+    readToken(token, purpose) {
+        try {
+            const payload = jsonwebtoken_1.default.verify(token, helpers_2.SECRETS.ACCESS_TOKEN_SECRET);
+            return payload.purpose === purpose ? { email: payload.email } : null;
+        }
+        catch (error) {
+            return null;
+        }
     }
     generateResetToken(email) {
         return __awaiter(this, void 0, void 0, function* () {
-            return jsonwebtoken_1.default.sign({ email }, helpers_2.SECRETS.ACCESS_TOKEN_SECRET, { expiresIn: '15min' });
+            return jsonwebtoken_1.default.sign({ email, purpose: 'reset' }, helpers_2.SECRETS.ACCESS_TOKEN_SECRET, { expiresIn: '15min' });
         });
     }
     verifyResetToken(token) {
         return __awaiter(this, void 0, void 0, function* () {
-            try {
-                const payload = jsonwebtoken_1.default.verify(token, helpers_2.SECRETS.ACCESS_TOKEN_SECRET);
-                return payload;
-            }
-            catch (error) {
-                return null;
-            }
+            return this.readToken(token, 'reset');
         });
     }
     updateUserPassword(email, hashedPassword) {
@@ -249,13 +281,7 @@ class AuthenticationRepository {
     }
     verifyEmailToken(token) {
         return __awaiter(this, void 0, void 0, function* () {
-            try {
-                const payload = jsonwebtoken_1.default.verify(token, helpers_2.SECRETS.ACCESS_TOKEN_SECRET);
-                return payload;
-            }
-            catch (error) {
-                return null;
-            }
+            return this.readToken(token, 'verify');
         });
     }
     markEmailAsVerified(email) {

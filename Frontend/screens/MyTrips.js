@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import AuthContext from '../context/AuthContext';
+import { API_BASE_URL } from "../services/config";
 import axios from 'axios';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import FontAwesome5 from '@expo/vector-icons/FontAwesome5';
@@ -22,7 +23,7 @@ import { useCurrency } from '../context/CurrencyContext';
 const { width } = Dimensions.get('window');
 
 const MyBookingsScreen = () => {
-  const { authToken, ip, isAuthenticated, logout } = useContext(AuthContext);
+  const { authToken, isAuthenticated, logout } = useContext(AuthContext);
   const { formatPrice } = useCurrency();
   const navigation = useNavigation();
 
@@ -45,10 +46,10 @@ const MyBookingsScreen = () => {
       setIsLoading(true);
 
       const endpoint = activeTab === 'all'
-        ? `/api/v1/my-bookings`
-        : `/api/v1/my-bookings/${activeTab}`;
+        ? `/my-bookings`
+        : `/my-bookings/${activeTab}`;
 
-      const response = await axios.get(`http://${ip}:8000${endpoint}`, {
+      const response = await axios.get(`${API_BASE_URL}${endpoint}`, {
         headers: {
           Authorization: `Bearer ${authToken}`
         }
@@ -76,7 +77,7 @@ const MyBookingsScreen = () => {
       setLoadingInvoice(true);
 
       const response = await axios.get(
-        `http://${ip}:8000/api/v1/my-bookings/${bookingId}/invoice`,
+        `${API_BASE_URL}/my-bookings/${bookingId}/invoice`,
         {
           headers: {
             Authorization: `Bearer ${authToken}`

@@ -38,4 +38,16 @@ yarn-error.*
 # env
 .env
 
-assets/
+# Only the media the app itself uses is kept in git. Hotel photos and videos live in S3.
+assets/**
+!assets/*/
+!assets/adaptive-icon.png
+!assets/favicon.png
+!assets/fonts/Inter-VariableFont_opsz,wght.ttf
+!assets/fonts/Poppins-Regular.ttf
+!assets/images/3.png
+!assets/images/banner.webp
+!assets/images/locck.jpg
+!assets/images/logo.png
+!assets/images/singel.jpeg
+!assets/videos/Fload.mp4

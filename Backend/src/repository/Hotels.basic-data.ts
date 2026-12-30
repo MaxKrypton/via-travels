@@ -1,9 +1,10 @@
 import { Request } from 'express';
 import { HttpStatusCodes, SECRETS } from '../utils/helpers';
 import { database } from '../utils/config/database';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { CreatedUserType, DataResponse, IsubAccountInfo } from '../utils/types';
-import { hotelManagement, hotelMedia, hotels, room, roomPricing, userRolesTable } from '../utils/config/schema';
+import { hotelManagement, hotelMedia, hotels, reviews, room, roomPricing, userRolesTable } from '../utils/config/schema';
+import { UserRole } from '../middleware/RolesAndPermissions';
 import { AuthenticationRepository } from './User';
 import { sendHotelManagementCredentials } from './sendEmails';
 const Flutterwave = require('flutterwave-node-v3');
@@ -20,7 +21,46 @@ type HotelStatus = 'active' | 'inactive';
 type NewHotel = typeof hotels.$inferInsert;
 type Hotel = typeof hotels.$inferSelect;
 
+// Never send these to the app: anyone can open a hotel profile.
+const publicHotel = (hotel: Hotel) => {
+  const {
+    access_password, account_bank, account_number, bank_name, subaccount_id,
+    management_email, management_name, commission_rate, ...visible
+  } = hotel;
+  return visible;
+};
+
+// Only Via staff may change these. A hotel editing its own page must not be able to set
+// its commission, its payout account or its paid placement.
+const STAFF_ONLY_FIELDS = [
+  'commission_rate', 'subaccount_id', 'account_bank', 'account_number', 'bank_name',
+  'sponsored', 'status', 'star_rating', 'management_email',
+];
+
 class Hotels {
+  /** Lowest nightly room price per hotel, so cards can show a real "from" price. */
+  async getFromPrices(): Promise<Map<string, { fromPrice: string; currency: string }>> {
+    const rates = await database
+      .select({ hotelId: room.hotel_id, fee: sql<string>`MIN(${roomPricing.roomFee})`, currency: roomPricing.currency })
+      .from(room)
+      .innerJoin(roomPricing, eq(roomPricing.roomTypeId, room.id))
+      .groupBy(room.hotel_id, roomPricing.currency);
+    return new Map(rates.map((r) => [r.hotelId, { fromPrice: r.fee, currency: r.currency }]));
+  }
+
+  /** Average and number of guest reviews per hotel. Hotels without reviews are absent. */
+  async getReviewScores(): Promise<Map<string, { reviewAverage: number; reviewCount: number }>> {
+    const scores = await database
+      .select({
+        hotelId: reviews.hotel_id,
+        average: sql<string>`ROUND(AVG(${reviews.rating}), 1)`,
+        count: sql<number>`COUNT(*)::int`,
+      })
+      .from(reviews)
+      .groupBy(reviews.hotel_id);
+    return new Map(scores.map((s) => [s.hotelId, { reviewAverage: Number(s.average), reviewCount: s.count }]));
+  }
+
   // Create - Register New Hotel
   async createHotel(req: Request): Promise<DataResponse> {
     try {
@@ -67,7 +107,6 @@ class Hotels {
 
       // First Create a payment subAccount
       const response = await flw.Subaccount.create(hotelDataSubAccountPayload);
-      console.log(response);
 
       const { status, message } = response;
       if (status === "success") {
@@ -95,23 +134,31 @@ class Hotels {
 
         const userExists = await AuthData.checkExistingUserWithData(hotelData.management_email as string);
 
-        const { emailValidationMessage, emailValidationStatus, data } = userExists;
+        const { emailValidationStatus, data: existingManager } = userExists;
 
-        if (emailValidationStatus !== HttpStatusCodes.OK) {
-          // a user exists, we need to update records in the hotel management Table
+        if (emailValidationStatus !== HttpStatusCodes.OK && existingManager?.id) {
           await database.insert(hotelManagement).values({
-            user_id: data?.id as string,
+            user_id: existingManager.id,
             hotel_id: createdHotel.id
           })
 
-          // a user exists, we need to update the roles to hotel manager
-          await database.update(userRolesTable).set({
-            user_id: data?.id as string,
+          const updatedRoles = await database.update(userRolesTable).set({
             roles: "hotel-manager"
-          })
-        }
+          }).where(eq(userRolesTable.user_id, existingManager.id)).returning();
 
-        // Register user's email and update records in the hotel management
+          if (updatedRoles.length === 0) {
+            await database.insert(userRolesTable).values({
+              user_id: existingManager.id,
+              roles: "hotel-manager"
+            });
+          }
+
+          return {
+            data: publicHotel(createdHotel),
+            message: 'Hotel profile successfully created and linked to the existing hotel manager.',
+            status: HttpStatusCodes.CREATED,
+          };
+        }
 
         // Generate password
         const password = AuthData.generateSecurePassword();
@@ -141,10 +188,8 @@ class Hotels {
           subject: "Your Hotel Management Access Credentials"
         });
 
-        console.log("This is the Hotel Manager password ", password);
-
         return {
-          data: createdHotel,
+          data: publicHotel(createdHotel),
           message: 'Hotel profile successfully created. Security credentials for hotel management have been sent via email.',
           status: HttpStatusCodes.CREATED,
         };
@@ -218,7 +263,14 @@ class Hotels {
           }
         }
       });
-      const hotelsWithMedia = Array.from(hotelsMap.values());
+      const [prices, scores] = await Promise.all([this.getFromPrices(), this.getReviewScores()]);
+      const hotelsWithMedia = Array.from(hotelsMap.values()).map((hotel) => ({
+        ...hotel,
+        fromPrice: prices.get(hotel.id)?.fromPrice ?? null,
+        currency: prices.get(hotel.id)?.currency ?? null,
+        reviewAverage: scores.get(hotel.id)?.reviewAverage ?? null,
+        reviewCount: scores.get(hotel.id)?.reviewCount ?? 0,
+      }));
       return {
         data: hotelsWithMedia,
         message: 'Hotels fetched successfully',
@@ -269,6 +321,8 @@ class Hotels {
         .select({
           roomId: room.id,
           roomType: room.type,
+          description: room.description,
+          totalInventory: room.total_inventory,
           maxOccupancy: room.max_occupancy,
           roomFee: roomPricing.roomFee,
           serviceFee: roomPricing.serviceFee,
@@ -280,8 +334,11 @@ class Hotels {
         .execute();
 
       // Construct complete hotel profile
+      const score = (await this.getReviewScores()).get(hotelId);
       const hotelProfile = {
-        ...hotelBase[0],
+        ...publicHotel(hotelBase[0]),
+        reviewAverage: score?.reviewAverage ?? null,
+        reviewCount: score?.reviewCount ?? 0,
         media: mediaList,
         rooms: roomsWithPricing,
       };
@@ -337,7 +394,10 @@ class Hotels {
   // Update - Update Hotel
   async updateHotel(req: Request): Promise<DataResponse> {
     const hotelId = req.params.hotelId;
-    const updateData = req.body;
+    const { id, access_password, created_at, ...updateData } = req.body;
+    if (req.user?.role !== UserRole.VIA_ADMIN) {
+      STAFF_ONLY_FIELDS.forEach((field) => delete updateData[field]);
+    }
 
     try {
       const [existingHotel] = await database
@@ -371,7 +431,7 @@ class Hotels {
         .returning();
 
       return {
-        data: updatedHotel,
+        data: publicHotel(updatedHotel),
         message: 'Hotel updated successfully',
         status: HttpStatusCodes.OK,
       };
@@ -407,7 +467,7 @@ class Hotels {
       }
 
       return {
-        data: deletedHotel,
+        data: publicHotel(deletedHotel),
         message: 'Hotel deleted successfully',
         status: HttpStatusCodes.OK,
       };
@@ -423,4 +483,3 @@ class Hotels {
 }
 
 export const hotelRepository = new Hotels();
-

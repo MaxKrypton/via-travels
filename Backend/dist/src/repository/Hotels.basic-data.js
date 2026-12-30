@@ -8,18 +8,66 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
         step((generator = generator.apply(thisArg, _arguments || [])).next());
     });
 };
+var __rest = (this && this.__rest) || function (s, e) {
+    var t = {};
+    for (var p in s) if (Object.prototype.hasOwnProperty.call(s, p) && e.indexOf(p) < 0)
+        t[p] = s[p];
+    if (s != null && typeof Object.getOwnPropertySymbols === "function")
+        for (var i = 0, p = Object.getOwnPropertySymbols(s); i < p.length; i++) {
+            if (e.indexOf(p[i]) < 0 && Object.prototype.propertyIsEnumerable.call(s, p[i]))
+                t[p[i]] = s[p[i]];
+        }
+    return t;
+};
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.hotelRepository = void 0;
 const helpers_1 = require("../utils/helpers");
 const database_1 = require("../utils/config/database");
 const drizzle_orm_1 = require("drizzle-orm");
 const schema_1 = require("../utils/config/schema");
+const RolesAndPermissions_1 = require("../middleware/RolesAndPermissions");
 const User_1 = require("./User");
 const sendEmails_1 = require("./sendEmails");
 const Flutterwave = require('flutterwave-node-v3');
 const flw = new Flutterwave(helpers_1.SECRETS.FLW_PUBLIC_KEY, helpers_1.SECRETS.FLW_SECRET_KEY);
 const AuthData = new User_1.AuthenticationRepository();
+// Never send these to the app: anyone can open a hotel profile.
+const publicHotel = (hotel) => {
+    const { access_password, account_bank, account_number, bank_name, subaccount_id, management_email, management_name, commission_rate } = hotel, visible = __rest(hotel, ["access_password", "account_bank", "account_number", "bank_name", "subaccount_id", "management_email", "management_name", "commission_rate"]);
+    return visible;
+};
+// Only Via staff may change these. A hotel editing its own page must not be able to set
+// its commission, its payout account or its paid placement.
+const STAFF_ONLY_FIELDS = [
+    'commission_rate', 'subaccount_id', 'account_bank', 'account_number', 'bank_name',
+    'sponsored', 'status', 'star_rating', 'management_email',
+];
 class Hotels {
+    /** Lowest nightly room price per hotel, so cards can show a real "from" price. */
+    getFromPrices() {
+        return __awaiter(this, void 0, void 0, function* () {
+            const rates = yield database_1.database
+                .select({ hotelId: schema_1.room.hotel_id, fee: (0, drizzle_orm_1.sql) `MIN(${schema_1.roomPricing.roomFee})`, currency: schema_1.roomPricing.currency })
+                .from(schema_1.room)
+                .innerJoin(schema_1.roomPricing, (0, drizzle_orm_1.eq)(schema_1.roomPricing.roomTypeId, schema_1.room.id))
+                .groupBy(schema_1.room.hotel_id, schema_1.roomPricing.currency);
+            return new Map(rates.map((r) => [r.hotelId, { fromPrice: r.fee, currency: r.currency }]));
+        });
+    }
+    /** Average and number of guest reviews per hotel. Hotels without reviews are absent. */
+    getReviewScores() {
+        return __awaiter(this, void 0, void 0, function* () {
+            const scores = yield database_1.database
+                .select({
+                hotelId: schema_1.reviews.hotel_id,
+                average: (0, drizzle_orm_1.sql) `ROUND(AVG(${schema_1.reviews.rating}), 1)`,
+                count: (0, drizzle_orm_1.sql) `COUNT(*)::int`,
+            })
+                .from(schema_1.reviews)
+                .groupBy(schema_1.reviews.hotel_id);
+            return new Map(scores.map((s) => [s.hotelId, { reviewAverage: Number(s.average), reviewCount: s.count }]));
+        });
+    }
     // Create - Register New Hotel
     createHotel(req) {
         return __awaiter(this, void 0, void 0, function* () {
@@ -65,7 +113,6 @@ class Hotels {
                 };
                 // First Create a payment subAccount
                 const response = yield flw.Subaccount.create(hotelDataSubAccountPayload);
-                console.log(response);
                 const { status, message } = response;
                 if (status === "success") {
                     const subAccountInfo = response.data;
@@ -75,20 +122,27 @@ class Hotels {
                         .values(hotelPayload)
                         .returning();
                     const userExists = yield AuthData.checkExistingUserWithData(hotelData.management_email);
-                    const { emailValidationMessage, emailValidationStatus, data } = userExists;
-                    if (emailValidationStatus !== helpers_1.HttpStatusCodes.OK) {
-                        // a user exists, we need to update records in the hotel management Table
+                    const { emailValidationStatus, data: existingManager } = userExists;
+                    if (emailValidationStatus !== helpers_1.HttpStatusCodes.OK && (existingManager === null || existingManager === void 0 ? void 0 : existingManager.id)) {
                         yield database_1.database.insert(schema_1.hotelManagement).values({
-                            user_id: data === null || data === void 0 ? void 0 : data.id,
+                            user_id: existingManager.id,
                             hotel_id: createdHotel.id
                         });
-                        // a user exists, we need to update the roles to hotel manager
-                        yield database_1.database.update(schema_1.userRolesTable).set({
-                            user_id: data === null || data === void 0 ? void 0 : data.id,
+                        const updatedRoles = yield database_1.database.update(schema_1.userRolesTable).set({
                             roles: "hotel-manager"
-                        });
+                        }).where((0, drizzle_orm_1.eq)(schema_1.userRolesTable.user_id, existingManager.id)).returning();
+                        if (updatedRoles.length === 0) {
+                            yield database_1.database.insert(schema_1.userRolesTable).values({
+                                user_id: existingManager.id,
+                                roles: "hotel-manager"
+                            });
+                        }
+                        return {
+                            data: publicHotel(createdHotel),
+                            message: 'Hotel profile successfully created and linked to the existing hotel manager.',
+                            status: helpers_1.HttpStatusCodes.CREATED,
+                        };
                     }
-                    // Register user's email and update records in the hotel management
                     // Generate password
                     const password = AuthData.generateSecurePassword();
                     const hashedPassword = yield AuthData.hashPassword(password);
@@ -113,9 +167,8 @@ class Hotels {
                         managerEmail: newUser.email,
                         subject: "Your Hotel Management Access Credentials"
                     });
-                    console.log("This is the Hotel Manager password ", password);
                     return {
-                        data: createdHotel,
+                        data: publicHotel(createdHotel),
                         message: 'Hotel profile successfully created. Security credentials for hotel management have been sent via email.',
                         status: helpers_1.HttpStatusCodes.CREATED,
                     };
@@ -185,7 +238,11 @@ class Hotels {
                         }
                     }
                 });
-                const hotelsWithMedia = Array.from(hotelsMap.values());
+                const [prices, scores] = yield Promise.all([this.getFromPrices(), this.getReviewScores()]);
+                const hotelsWithMedia = Array.from(hotelsMap.values()).map((hotel) => {
+                    var _a, _b, _c, _d, _e, _f, _g, _h;
+                    return (Object.assign(Object.assign({}, hotel), { fromPrice: (_b = (_a = prices.get(hotel.id)) === null || _a === void 0 ? void 0 : _a.fromPrice) !== null && _b !== void 0 ? _b : null, currency: (_d = (_c = prices.get(hotel.id)) === null || _c === void 0 ? void 0 : _c.currency) !== null && _d !== void 0 ? _d : null, reviewAverage: (_f = (_e = scores.get(hotel.id)) === null || _e === void 0 ? void 0 : _e.reviewAverage) !== null && _f !== void 0 ? _f : null, reviewCount: (_h = (_g = scores.get(hotel.id)) === null || _g === void 0 ? void 0 : _g.reviewCount) !== null && _h !== void 0 ? _h : 0 }));
+                });
                 return {
                     data: hotelsWithMedia,
                     message: 'Hotels fetched successfully',
@@ -204,6 +261,7 @@ class Hotels {
     // Read - Get Specific Hotel
     getSpecificHotel(req) {
         return __awaiter(this, void 0, void 0, function* () {
+            var _a, _b;
             const hotelId = req.params.hotelId;
             try {
                 // Fetch Hotel Base Information
@@ -234,6 +292,8 @@ class Hotels {
                     .select({
                     roomId: schema_1.room.id,
                     roomType: schema_1.room.type,
+                    description: schema_1.room.description,
+                    totalInventory: schema_1.room.total_inventory,
                     maxOccupancy: schema_1.room.max_occupancy,
                     roomFee: schema_1.roomPricing.roomFee,
                     serviceFee: schema_1.roomPricing.serviceFee,
@@ -244,7 +304,8 @@ class Hotels {
                     .where((0, drizzle_orm_1.eq)(schema_1.room.hotel_id, hotelId))
                     .execute();
                 // Construct complete hotel profile
-                const hotelProfile = Object.assign(Object.assign({}, hotelBase[0]), { media: mediaList, rooms: roomsWithPricing });
+                const score = (yield this.getReviewScores()).get(hotelId);
+                const hotelProfile = Object.assign(Object.assign({}, publicHotel(hotelBase[0])), { reviewAverage: (_a = score === null || score === void 0 ? void 0 : score.reviewAverage) !== null && _a !== void 0 ? _a : null, reviewCount: (_b = score === null || score === void 0 ? void 0 : score.reviewCount) !== null && _b !== void 0 ? _b : 0, media: mediaList, rooms: roomsWithPricing });
                 return {
                     data: hotelProfile,
                     message: 'Hotel Profile fetched successfully',
@@ -296,8 +357,12 @@ class Hotels {
     // Update - Update Hotel
     updateHotel(req) {
         return __awaiter(this, void 0, void 0, function* () {
+            var _a;
             const hotelId = req.params.hotelId;
-            const updateData = req.body;
+            const _b = req.body, { id, access_password, created_at } = _b, updateData = __rest(_b, ["id", "access_password", "created_at"]);
+            if (((_a = req.user) === null || _a === void 0 ? void 0 : _a.role) !== RolesAndPermissions_1.UserRole.VIA_ADMIN) {
+                STAFF_ONLY_FIELDS.forEach((field) => delete updateData[field]);
+            }
             try {
                 const [existingHotel] = yield database_1.database
                     .select()
@@ -321,7 +386,7 @@ class Hotels {
                     .where((0, drizzle_orm_1.eq)(schema_1.hotels.id, hotelId))
                     .returning();
                 return {
-                    data: updatedHotel,
+                    data: publicHotel(updatedHotel),
                     message: 'Hotel updated successfully',
                     status: helpers_1.HttpStatusCodes.OK,
                 };
@@ -356,7 +421,7 @@ class Hotels {
                     };
                 }
                 return {
-                    data: deletedHotel,
+                    data: publicHotel(deletedHotel),
                     message: 'Hotel deleted successfully',
                     status: helpers_1.HttpStatusCodes.OK,
                 };

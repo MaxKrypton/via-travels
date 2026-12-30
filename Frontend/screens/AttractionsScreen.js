@@ -108,7 +108,8 @@ export default function AttractionsScreen() {
     if (selectedCurrency === 'RWF' && priceRWF > 0) return formatPrice(priceRWF, 'RWF');
     if (priceUSD > 0) return formatPrice(priceUSD, 'USD');
     if (priceRWF > 0) return formatPrice(priceRWF, 'RWF');
-    return 'Free';
+    // No price on record is not the same as free.
+    return ['attraction', 'activity'].includes(entry.category) ? 'No listed fee' : 'Ask for price';
   };
 
   const renderEntry = ({ item }) => (
@@ -119,7 +120,7 @@ export default function AttractionsScreen() {
             {item.category}
           </Text>
         </View>
-        <Text style={[styles.price, getEntryPriceValue(item) === 'Free' && styles.freePrice]}>
+        <Text style={[styles.price, getEntryPriceValue(item) === 'No listed fee' && styles.freePrice]}>
           {getEntryPriceValue(item)}
         </Text>
       </View>

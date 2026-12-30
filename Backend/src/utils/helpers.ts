@@ -22,7 +22,12 @@ type EnvironmentVariables = {
   RESEND_API_KEY: string,
   FROM_EMAIL: string,
   Node_MailJet_APIKEY_PRIVATE: string,
-  Node_MailJet_APIKEY_PUBLIC: string
+  Node_MailJet_APIKEY_PUBLIC: string,
+  // Where Flutterwave returns the guest after checkout.
+  PAYMENT_REDIRECT_URL: string,
+  BRAND_LOGO_URL: string,
+  // Shared secret Flutterwave signs webhooks with (the `verif-hash` header).
+  FLW_SECRET_HASH: string
 }
 
 export enum HttpStatusCodes {
@@ -67,7 +72,10 @@ export const SECRETS: EnvironmentVariables = {
   RESEND_API_KEY: process.env.RESEND_API_KEY as string,
   FROM_EMAIL: process.env.FROM_EMAIL as string,
   Node_MailJet_APIKEY_PUBLIC: process.env.Node_MailJet_APIKEY_PUBLIC as string,
-  Node_MailJet_APIKEY_PRIVATE: process.env.Node_MailJet_APIKEY_PRIVATE as string
+  Node_MailJet_APIKEY_PRIVATE: process.env.Node_MailJet_APIKEY_PRIVATE as string,
+  PAYMENT_REDIRECT_URL: process.env.PAYMENT_REDIRECT_URL || 'https://viatravels.rw/payment/callback',
+  BRAND_LOGO_URL: process.env.BRAND_LOGO_URL || 'https://viatravels.rw/logo.png',
+  FLW_SECRET_HASH: process.env.FLW_SECRET_HASH as string
 }
 
 

@@ -1,5 +1,6 @@
 import { InvitationData } from './../utils/types';
 import { Router, Request, Response } from "express";
+import { managesHotel } from "../middleware/RolesAndPermissions";
 import { viaInvitation } from "../repository/invitations"
 
 export const InvitationRoutes = Router();
@@ -29,6 +30,11 @@ InvitationRoutes.post('/', async (req: Request, res: Response) => {
       return res.status(401).json({
         error: 'Authentication required. Inviter details must be available in request.'
       });
+    }
+
+    // A manager can only add managers to a hotel they run themselves.
+    if (invitationData.inviteeRole === 'hotel-manager' && !(await managesHotel(req, String(invitationData.hotelId)))) {
+      return res.status(403).json({ error: 'You can only invite managers to your own property' });
     }
 
     const result = await viaInvitation.generateInvitationEmail(req, invitationData);

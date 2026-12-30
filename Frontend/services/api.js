@@ -73,8 +73,8 @@ class ApiService {
     verifyEmail: (verifyToken) => 
       this.client.post(`/auth/verify-email/${verifyToken}`),
     
-    updatePassword: (currentPassword, newPassword) => 
-      this.client.patch('/auth/update-password', { currentPassword, newPassword }),
+    updatePassword: (currentPassword, newPassword, confirmPassword = newPassword) =>
+      this.client.patch('/auth/update-password', { currentPassword, newPassword, confirmPassword }),
 
     deleteAccount: () => this.client.delete('/auth/me'),
   };
@@ -113,7 +113,9 @@ class ApiService {
 
   // ============= ROOMS =============
   rooms = {
-    getByHotelId: (hotelId) => this.client.get(`/hotels/rooms/${hotelId}`),
+    // Pass dates to learn how many rooms are free for that stay.
+    getByHotelId: (hotelId, dates) =>
+      this.client.get(`/hotels/rooms/${hotelId}`, { params: dates }),
     
     getSpecific: (hotelId, roomTypeId) => 
       this.client.get(`/hotels/rooms/${hotelId}/${roomTypeId}`),
@@ -165,14 +167,25 @@ class ApiService {
 
   // ============= BOOKINGS =============
   bookings = {
-    create: (hotelId, data) => 
-      this.client.post(`/hotels/booking/create/${hotelId}`, data),
+    quote: (hotelId, data) =>
+      this.client.post(hotelId ? `/hotels/booking/quote/${hotelId}` : '/hotels/booking/quote', data),
+
+    create: (hotelId, data) =>
+      this.client.post(hotelId ? `/hotels/booking/create/${hotelId}` : '/hotels/booking/create', data),
     
     verifyPayment: (bookingId) => 
       this.client.get(`/hotels/booking/${bookingId}/verify-payment`),
     
     getUserBookings: (userId) => 
       this.client.get(`/hotels/booking/user/${userId}`),
+
+    getMyBookings: (status = 'all') =>
+      status && status !== 'all'
+        ? this.client.get(`/my-bookings/${status}`)
+        : this.client.get('/my-bookings'),
+
+    getInvoice: (bookingId) =>
+      this.client.get(`/my-bookings/${bookingId}/invoice`),
     
     getById: (bookingId) => 
       this.client.get(`/hotels/booking/${bookingId}`),
@@ -182,6 +195,13 @@ class ApiService {
     
     cancel: (bookingId, reason) => 
       this.client.patch(`/hotels/booking/cancel/${bookingId}`, { cancellation_reason: reason }),
+  };
+
+  // ============= PAYMENTS =============
+  payments = {
+    verify: (txRef) => this.client.get(`/payment/verify/${txRef}`),
+
+    getFxRates: () => this.client.get('/payment/fx-rates'),
   };
 
   // ============= REVIEWS =============
@@ -287,6 +307,14 @@ class ApiService {
     
     incrementViews: (videoId) => 
       this.client.patch(`/content/videos/${videoId}/views`),
+
+    like: (videoId) => this.client.post(`/content/videos/${videoId}/like`),
+
+    unlike: (videoId) => this.client.post(`/content/videos/${videoId}/unlike`),
+
+    save: (videoId) => this.client.post(`/content/videos/${videoId}/save`),
+
+    unsave: (videoId) => this.client.post(`/content/videos/${videoId}/unsave`),
   };
 
   // ============= COMPLAINTS =============
@@ -294,6 +322,10 @@ class ApiService {
     send: (data) => this.client.post('/complaints/send', data),
     
     sendGlitch: (data) => this.client.post('/complaints/glitch/send', data),
+
+    reportProblem: (data) => this.client.post('/complaints/problem-report', data, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    }),
   };
 
 

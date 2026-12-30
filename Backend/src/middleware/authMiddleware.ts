@@ -31,15 +31,16 @@ export const authMiddleware = async (req: Request, res: Response, next: NextFunc
     }
 
     try {
-      const decoded = jwt.verify(token, SECRETS.ACCESS_TOKEN_SECRET) as { email: string };
-      console.log('Decoded token:', decoded);
+      const decoded = jwt.verify(token, SECRETS.ACCESS_TOKEN_SECRET) as { email: string; purpose?: string };
+      // Sessions issued before tokens carried a purpose stay valid until they expire (7 days).
+      if (!decoded.email || (decoded.purpose && decoded.purpose !== 'access')) {
+        return res.status(HttpStatusCodes.UNAUTHORIZED).json({ message: 'Invalid token' });
+      }
 
       const authRepository = new AuthenticationRepository();
       const user = await authRepository.findUserByEmailForAuth(decoded.email);
-      console.log('Found user:', user);
 
       if (!user) {
-        console.log('No user found for email:', decoded.email);
         return res.status(HttpStatusCodes.UNAUTHORIZED).json({ message: 'Invalid token' });
       }
 
@@ -56,9 +57,26 @@ export const authMiddleware = async (req: Request, res: Response, next: NextFunc
 
       next();
     } catch (jwtError) {
-      return res.status(HttpStatusCodes.UNAUTHORIZED).json({ message: 'Invalid token', jwtError });
+      return res.status(HttpStatusCodes.UNAUTHORIZED).json({ message: 'Invalid token' });
     }
   } catch (error) {
     return res.status(HttpStatusCodes.INTERNAL_SERVER_ERROR).json({ message: 'An error occurred', error });
   }
+};
+
+/** Attaches the user when a valid session is sent, and carries on as a guest otherwise. */
+export const optionalAuth = async (req: Request, _res: Response, next: NextFunction) => {
+  try {
+    const token = req.headers.authorization?.split(' ')[1];
+    if (token) {
+      const decoded = jwt.verify(token, SECRETS.ACCESS_TOKEN_SECRET) as { email?: string; purpose?: string };
+      if (decoded.email && (!decoded.purpose || decoded.purpose === 'access')) {
+        const user = await new AuthenticationRepository().findUserByEmailForAuth(decoded.email);
+        if (user) req.user = user;
+      }
+    }
+  } catch (error) {
+    // An expired session should not hide public content.
+  }
+  next();
 };

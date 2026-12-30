@@ -8,8 +8,9 @@ exports.HotelMediaRoute = void 0;
 const express_1 = require("express");
 const Hotel_media_1 = require("../services/Hotel.media");
 const multer_1 = require("../utils/config/multer");
-const authMiddleware_1 = require("../middleware/authMiddleware");
+const hotelAuthMiddleware_1 = require("../middleware/hotelAuthMiddleware");
 const contentAwareImageMiddleware_1 = __importDefault(require("../middleware/contentAwareImageMiddleware"));
+const schema_1 = require("../utils/config/schema");
 const RolesAndPermissions_1 = require("../middleware/RolesAndPermissions");
 exports.HotelMediaRoute = (0, express_1.Router)();
 // Get all media for a hotel
@@ -17,15 +18,15 @@ exports.HotelMediaRoute.get('/hotel/:hotelId', (req, res) => {
     return Hotel_media_1.hotelMediaService.getHotelMedia(req, res);
 });
 // Upload media
-exports.HotelMediaRoute.post('/upload/:hotelId', multer_1.upload.single('media'), (0, contentAwareImageMiddleware_1.default)({
+exports.HotelMediaRoute.post('/upload/:hotelId', hotelAuthMiddleware_1.hotelAuthMiddleware, RolesAndPermissions_1.rolesAndPermissions.hotelManagerOrAdminPermitted, RolesAndPermissions_1.rolesAndPermissions.scopedToHotel, multer_1.upload.single('media'), (0, contentAwareImageMiddleware_1.default)({
     maxWidth: 1200,
     maxHeight: 1200,
     quality: 85
-}), authMiddleware_1.authMiddleware, RolesAndPermissions_1.rolesAndPermissions.customerNotPermitted, (req, res) => {
+}), (req, res) => {
     return Hotel_media_1.hotelMediaService.uploadMedia(req, res);
 });
 // Update media details
-exports.HotelMediaRoute.patch('/update/:mediaId', authMiddleware_1.authMiddleware, RolesAndPermissions_1.rolesAndPermissions.customerNotPermitted, (0, contentAwareImageMiddleware_1.default)({
+exports.HotelMediaRoute.patch('/update/:mediaId', hotelAuthMiddleware_1.hotelAuthMiddleware, RolesAndPermissions_1.rolesAndPermissions.hotelManagerOrAdminPermitted, RolesAndPermissions_1.rolesAndPermissions.scopedToRecord('mediaId', schema_1.hotelMedia), (0, contentAwareImageMiddleware_1.default)({
     maxWidth: 1200,
     maxHeight: 1200,
     quality: 85
@@ -33,6 +34,6 @@ exports.HotelMediaRoute.patch('/update/:mediaId', authMiddleware_1.authMiddlewar
     return Hotel_media_1.hotelMediaService.updateMedia(req, res);
 });
 // Delete media
-exports.HotelMediaRoute.delete('/delete/:mediaId', authMiddleware_1.authMiddleware, RolesAndPermissions_1.rolesAndPermissions.customerNotPermitted, (req, res) => {
+exports.HotelMediaRoute.delete('/delete/:mediaId', hotelAuthMiddleware_1.hotelAuthMiddleware, RolesAndPermissions_1.rolesAndPermissions.hotelManagerOrAdminPermitted, RolesAndPermissions_1.rolesAndPermissions.scopedToRecord('mediaId', schema_1.hotelMedia), (req, res) => {
     return Hotel_media_1.hotelMediaService.deleteMedia(req, res);
 });

@@ -4,8 +4,9 @@
   "description": "backend for an nestly rental app",
   "main": "./dist/index.js",
   "scripts": {
+    "prestart": "npm run build",
     "start": "node ./dist/index.js",
-    "dev": "nodemon ./index.ts",
+    "dev": "nodemon --exec \"ts-node --files\" ./index.ts",
     "build": "tsc",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
@@ -14,6 +15,8 @@
     "validate": "npm run lint:fix",
     "dbGenerate": "drizzle-kit generate",
     "dbMigrate": "drizzle-kit push",
+    "migrate": "ts-node scripts/migrate.ts",
+    "make-admin": "node scripts/make-admin.js",
     "seed:hotels": "node scripts/data_sql/run-seed.js hotels-seed.sql",
     "seed:ahaic": "node scripts/data_sql/run-seed.js ahaic-hotels.sql",
     "seed:reels": "ts-node scripts/seed-reels-to-hotels.ts",
@@ -23,6 +26,7 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^0.104.1",
     "@aws-sdk/client-s3": "^3.651.1",
+    "@neondatabase/serverless": "^0.10.4",
     "@types/jsonwebtoken": "^9.0.6",
     "axios": "^1.9.0",
     "bcrypt": "^5.1.1",
@@ -46,11 +50,12 @@
     "postgres": "^3.4.4",
     "resend": "^4.7.0",
     "sharp": "^0.33.5",
-    "uuid": "^11.1.0"
+    "uuid": "^11.1.0",
+    "ws": "^8.18.3",
+    "zod": "^3.25.76"
   },
   "devDependencies": {
     "@eslint/js": "^9.16.0",
-    "@neondatabase/serverless": "^0.10.4",
     "@types/bcrypt": "^5.0.2",
     "@types/cookie-parser": "^1.4.7",
     "@types/cors": "^2.8.17",

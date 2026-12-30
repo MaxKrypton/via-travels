@@ -26,7 +26,9 @@ export interface UserTypes {
 }
 
 export type loginDataType = {
-  email: string;
+  email?: string;
+  id?: string;
+  user_id?: string;
   password: string;
 }
 

@@ -22,16 +22,15 @@ const LivePlaces = () => {
 
   // Process hotel data to group by province
   useEffect(() => {
-    if (hotelData && hotelData.length > 0) {
+    if (Array.isArray(hotelData)) {
       // Extract unique provinces
-      const provinces = [...new Set(hotelData.map(hotel => hotel.province))];
+      const provinces = [...new Set(hotelData.map(hotel => hotel.province).filter(Boolean))];
       
       // Create data structure for provinces with their hotels
       const provincesWithHotels = provinces.map(province => {
         const hotelsInProvince = hotelData.filter(hotel => hotel.province === province);
         // Use the first hotel's image as the province thumbnail
-        const thumbnailImage = hotelsInProvince[0]?.media?.[0]?.url || 
-                              "https://via.placeholder.com/300x200?text=No+Image";
+        const thumbnailImage = hotelsInProvince.find(hotel => hotel.media?.[0]?.url)?.media[0].url || null;
         return {
           province,
           thumbnail: thumbnailImage,
@@ -99,6 +98,8 @@ const LivePlaces = () => {
     );
   }
 
+  if (provinceData.length === 0) return null;
+
   return (
     <View style={styles.container}>
       <View style={styles.headerRow}>
@@ -122,7 +123,7 @@ const LivePlaces = () => {
             onPress={() => navigateToHotelsInProvince(item.province)}
           >
             <Image
-              source={{ uri: item.thumbnail }}
+              source={item.thumbnail ? { uri: item.thumbnail } : undefined}
               style={styles.destinationImage}
             />
             <LinearGradient
@@ -135,7 +136,7 @@ const LivePlaces = () => {
                 <Text style={styles.countryName}>{item.countryName}</Text>
                 <View style={styles.hotelCountContainer}>
                   <Ionicons name="bed-outline" size={14} color="white" />
-                  <Text style={styles.hotelCount}>{item.hotelCount} Hotels</Text>
+                  <Text style={styles.hotelCount}>{item.hotelCount} {item.hotelCount === 1 ? 'Hotel' : 'Hotels'}</Text>
                 </View>
               </View>
             </View>

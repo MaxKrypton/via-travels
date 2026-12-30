@@ -7,6 +7,7 @@ import { hotels, videos, videoLikes, videoSaves } from '../utils/config/schema';
 import { eq, and } from "drizzle-orm";
 import fileUpload from "./File.upload";
 import { sql } from "drizzle-orm";
+import { rankVideoFeed } from "../services/videoRanking";
 
 // Define types using Drizzle's type inference
 type NewVideo = typeof videos.$inferInsert;
@@ -148,12 +149,22 @@ class VideoRepo {
             name: hotels.name,
             location: hotels.city,
           },
+          likes: sql<number>`(SELECT COUNT(*)::int FROM ${videoLikes} WHERE ${videoLikes.video_id} = ${videos.id})`,
+          saves: sql<number>`(SELECT COUNT(*)::int FROM ${videoSaves} WHERE ${videoSaves.video_id} = ${videos.id})`,
         })
         .from(videos)
-        .leftJoin(hotels, eq(videos.hotel_id, hotels.id))
-        .orderBy(sql`random()`)
+        .innerJoin(hotels, and(eq(videos.hotel_id, hotels.id), eq(hotels.status, 'active')));
+
+      const userId = req.user?.id;
+      const [liked, saved] = userId
+        ? await Promise.all([
+            database.select({ id: videoLikes.video_id }).from(videoLikes).where(eq(videoLikes.user_id, userId)),
+            database.select({ id: videoSaves.video_id }).from(videoSaves).where(eq(videoSaves.user_id, userId)),
+          ])
+        : [[], []];
+
       return {
-        data: videosData,
+        data: rankVideoFeed(videosData, new Set(liked.map((v) => v.id)), new Set(saved.map((v) => v.id))),
         status: HttpStatusCodes.OK,
         message: "Videos Retrieved Successfully"
       };
@@ -262,7 +273,7 @@ class VideoRepo {
 
   async likeVideo(req: Request, res: Response): Promise<DataResponse> {
     const video_id = req.params.videoId;
-    const user_id = (req as any).user?.userId;
+    const user_id = req.user?.id;
 
     if (!user_id) {
       return {
@@ -313,7 +324,7 @@ class VideoRepo {
 
   async unlikeVideo(req: Request, res: Response): Promise<DataResponse> {
     const video_id = req.params.videoId;
-    const user_id = (req as any).user?.userId;
+    const user_id = req.user?.id;
 
     if (!user_id) {
       return {
@@ -354,7 +365,7 @@ class VideoRepo {
 
   async saveVideo(req: Request, res: Response): Promise<DataResponse> {
     const video_id = req.params.videoId;
-    const user_id = (req as any).user?.userId;
+    const user_id = req.user?.id;
 
     if (!user_id) {
       return {
@@ -405,7 +416,7 @@ class VideoRepo {
 
   async unsaveVideo(req: Request, res: Response): Promise<DataResponse> {
     const video_id = req.params.videoId;
-    const user_id = (req as any).user?.userId;
+    const user_id = req.user?.id;
 
     if (!user_id) {
       return {
@@ -445,7 +456,7 @@ class VideoRepo {
   }
 
   async getUserLikedVideos(req: Request, res: Response): Promise<DataResponse> {
-    const user_id = (req as any).user?.userId;
+    const user_id = req.user?.id;
 
     if (!user_id) {
       return {
@@ -480,7 +491,7 @@ class VideoRepo {
   }
 
   async getUserSavedVideos(req: Request, res: Response): Promise<DataResponse> {
-    const user_id = (req as any).user?.userId;
+    const user_id = req.user?.id;
 
     if (!user_id) {
       return {

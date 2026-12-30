@@ -60,6 +60,7 @@ async function quickSetup() {
     }
 
     const adminToken = loginData.data?.token || loginData.token;
+    const adminUser = loginData.data?.user || loginData.user;
     console.log('✅ Admin logged in successfully');
 
     // Step 3: Create hotel
@@ -134,6 +135,7 @@ async function quickSetup() {
     console.log('\n✅ SETUP COMPLETE!\n');
     console.log('📋 Account Details:\n');
     console.log('Admin Account:');
+    console.log(`  ID: ${adminUser?.id || 'Check user_table for admin@nestly.com'}`);
     console.log('  Email: admin@nestly.com');
     console.log('  Password: Admin123\n');
     console.log('Manager Account:');

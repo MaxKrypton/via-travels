@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
   StyleSheet,
   Text,
@@ -9,25 +9,14 @@ import {
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useCurrency } from '../context/CurrencyContext';
 
-const RoomItem = ({ item, updateRoomPrice }) => {
-  const [roomCount, setRoomCount] = useState(0);
+const RoomItem = ({ item, count: roomCount = 0, onChangeCount }) => {
   const { formatPrice } = useCurrency();
   const roomCurrency = item.currency || 'RWF';
-  const roomFee = parseFloat(item.roomFee || 0);
+  const roomFee = Number(item.roomFee) || 0;
+  const canBook = roomFee > 0 && item.available_inventory > 0;
 
-  const handleIncrement = () => {
-    const newCount = roomCount + 1;
-    setRoomCount(newCount);
-    updateRoomPrice(item.id, newCount, roomFee, roomCurrency);
-  };
-
-  const handleDecrement = () => {
-    if (roomCount > 0) {
-      const newCount = roomCount - 1;
-      setRoomCount(newCount);
-      updateRoomPrice(item.id, newCount, roomFee, roomCurrency);
-    }
-  };
+  const handleIncrement = () => onChangeCount(item, roomCount + 1);
+  const handleDecrement = () => onChangeCount(item, Math.max(0, roomCount - 1));
 
   return (
     <View style={styles.container}>
@@ -88,10 +77,12 @@ const RoomItem = ({ item, updateRoomPrice }) => {
         <View style={styles.bottomRow}>
           <View style={styles.priceContainer}>
             <Text style={styles.priceLabel}>Price per night</Text>
-            <Text style={styles.price}>{formatPrice(roomFee, roomCurrency)}</Text>
+            <Text style={styles.price}>
+              {roomFee > 0 ? formatPrice(roomFee, roomCurrency) : 'Price not set'}
+            </Text>
           </View>
 
-          {item.available_inventory > 0 ? (
+          {canBook ? (
             <View style={styles.counterContainer}>
               <TouchableOpacity
                 style={[styles.counterButton, roomCount === 0 && styles.counterButtonDisabled]}
@@ -120,7 +111,9 @@ const RoomItem = ({ item, updateRoomPrice }) => {
             </View>
           ) : (
             <View style={styles.unavailableContainer}>
-              <Text style={styles.unavailableText}>Not Available</Text>
+              <Text style={styles.unavailableText}>
+                {roomFee > 0 ? 'Full on these dates' : 'Not bookable yet'}
+              </Text>
             </View>
           )}
         </View>
@@ -130,7 +123,7 @@ const RoomItem = ({ item, updateRoomPrice }) => {
           <View style={styles.selectedInfo}>
             <Ionicons name="checkmark-circle" size={16} color="#4CAF50" />
             <Text style={styles.selectedText}>
-              {roomCount} {roomCount === 1 ? 'room' : 'rooms'} selected - Total: {formatPrice(roomCount * roomFee, roomCurrency)}
+              {roomCount} {roomCount === 1 ? 'room' : 'rooms'} selected, {formatPrice(roomCount * roomFee, roomCurrency)} per night
             </Text>
           </View>
         )}

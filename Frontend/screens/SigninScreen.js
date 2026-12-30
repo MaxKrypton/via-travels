@@ -18,12 +18,13 @@ import React, { useContext, useState } from "react";
 import { useNavigation } from "@react-navigation/native";
 import axios from "axios";
 import AuthContext from "../context/AuthContext";
+import { API_BASE_URL } from "../services/config";
 
-const SignInScreen = ({ route = {}, onOpenLegal }) => {
+const SignInScreen = ({ route = {}, onOpenLegal, onForgotPassword, onSignUp }) => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const navigation = useNavigation();
-  const { login, ip } = useContext(AuthContext);
+  const { login } = useContext(AuthContext);
   const [isLoading, setIsLoading] = useState(false);
 
   // Get return navigation params if coming from another screen
@@ -45,7 +46,7 @@ const SignInScreen = ({ route = {}, onOpenLegal }) => {
       return;
     }
 
-    const url = `http://${ip}:8000/api/v1/auth/login`;
+    const url = `${API_BASE_URL}/auth/login`;
     const credentials = {
       email: email.trim().toLowerCase(),
       password: password
@@ -57,7 +58,6 @@ const SignInScreen = ({ route = {}, onOpenLegal }) => {
     try {
       const response = await axios.post(url, credentials);
       const result = response.data;
-      console.log("✅ Login response:", result);
 
       if (result.success && result.data) {
         const { token, user } = result.data;
@@ -163,8 +163,11 @@ const SignInScreen = ({ route = {}, onOpenLegal }) => {
         </View>
 
         <View style={styles.optionsContainer}>
-          <Text>Keep Me Logged In</Text>
-          <Text style={{ color: "#007FFF", fontWeight: "500" }}>
+          <View />
+          <Text
+            style={{ color: "#007FFF", fontWeight: "500" }}
+            onPress={() => (onForgotPassword ? onForgotPassword() : navigation.navigate("ForgotPassword"))}
+          >
             Forgot Password?
           </Text>
         </View>
@@ -191,7 +194,7 @@ const SignInScreen = ({ route = {}, onOpenLegal }) => {
           </Pressable>
 
           <Pressable
-            onPress={() => navigation.navigate("SignUp")}
+            onPress={() => (onSignUp ? onSignUp() : navigation.navigate("SignUp"))}
             style={{ marginTop: 20 }}
           >
             <Text style={{ textAlign: "center", fontWeight: "500", fontSize: 15 }}>

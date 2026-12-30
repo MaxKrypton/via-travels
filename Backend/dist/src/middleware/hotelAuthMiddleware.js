@@ -18,10 +18,11 @@ const jsonwebtoken_1 = __importDefault(require("jsonwebtoken"));
 const database_1 = require("../utils/config/database");
 const schema_1 = require("../utils/config/schema");
 const drizzle_orm_1 = require("drizzle-orm");
+const authMiddleware_1 = require("./authMiddleware");
 const hotelAuthMiddleware = (req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
-    var _a;
+    var _a, _b;
     try {
-        const token = ((_a = req.headers.authorization) === null || _a === void 0 ? void 0 : _a.split(' ')[1]) || req.cookies.access_token;
+        const token = ((_a = req.headers.authorization) === null || _a === void 0 ? void 0 : _a.split(' ')[1]) || ((_b = req.cookies) === null || _b === void 0 ? void 0 : _b.access_token);
         if (!token) {
             return res.status(helpers_1.HttpStatusCodes.UNAUTHORIZED).json({
                 message: "Access denied. No Token Provided"
@@ -29,12 +30,10 @@ const hotelAuthMiddleware = (req, res, next) => __awaiter(void 0, void 0, void 0
         }
         try {
             const decoded = jsonwebtoken_1.default.verify(token, helpers_1.SECRETS.ACCESS_TOKEN_SECRET);
-            console.log('Decoded hotel token:', decoded);
-            // Verify this is a hotel token
+            // Admins and hotel managers sign in as people, not as a hotel. Let the normal check
+            // identify them; the route's role and property checks then decide what they may do.
             if (decoded.type !== 'hotel') {
-                return res.status(helpers_1.HttpStatusCodes.UNAUTHORIZED).json({
-                    message: 'Invalid token type. Hotel authentication required.'
-                });
+                return (0, authMiddleware_1.authMiddleware)(req, res, next);
             }
             // Verify hotel exists in database
             const [hotel] = yield database_1.database

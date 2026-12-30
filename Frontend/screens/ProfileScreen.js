@@ -10,22 +10,23 @@ import {
   StatusBar,
   Platform,
   ActivityIndicator,
+  RefreshControl,
 } from "react-native";
-import React, { useState, useContext, useCallback } from "react"
+import React, { useState, useContext, useCallback } from "react";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import AuthContext from "../context/AuthContext";
 import { useCurrency } from "../context/CurrencyContext";
 import { CurrencySelector } from "../components/CurrencySelector";
 import apiService from "../services/api";
-import axios from "axios";
 import { Alert } from "react-native";
 import FontAwesome6 from "@expo/vector-icons/FontAwesome6";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
-import Entypo from '@expo/vector-icons/Entypo';
-import Octicons from '@expo/vector-icons/Octicons';
+import Entypo from "@expo/vector-icons/Entypo";
+import Octicons from "@expo/vector-icons/Octicons";
 import WelcomeScreen from "./WelcomeScreen";
+import useAppReloadRefresh from "../hooks/useAppReloadRefresh";
 
 const normalizeProfile = (profile = {}) => ({
   first_name: profile.first_name || profile.firstName || "",
@@ -34,7 +35,8 @@ const normalizeProfile = (profile = {}) => ({
 });
 
 const ProfileScreen = () => {
-  const { user, isAuthenticated, logout, authToken, ip, updateUser, setAuthRedirectScreen } = useContext(AuthContext);
+  const { user, isAuthenticated, logout, updateUser, setAuthRedirectScreen } =
+    useContext(AuthContext);
   const { selectedCurrency, getCurrencySymbol } = useCurrency();
   const navigation = useNavigation();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -42,38 +44,38 @@ const ProfileScreen = () => {
   const [showCurrencyPicker, setShowCurrencyPicker] = useState(false);
   const [profile, setProfile] = useState(() => normalizeProfile(user));
 
+  const refreshProfile = useCallback(async () => {
+    if (!isAuthenticated) return;
+
+    try {
+      const response = await apiService.profile.getMe();
+      const profileData = normalizeProfile(response.data?.data || {});
+
+      setProfile(profileData);
+
+      if (user && updateUser) {
+        await updateUser({ ...user, ...profileData });
+      }
+    } catch (error) {
+      console.warn(
+        "Could not refresh profile:",
+        error.response?.data?.message || error.message,
+      );
+    }
+  }, [isAuthenticated, user?.id]);
+
+  const { refreshing, onRefresh } = useAppReloadRefresh(refreshProfile);
+
   useFocusEffect(
     useCallback(() => {
-      let isActive = true;
-
-      const fetchProfile = async () => {
-        if (!isAuthenticated) return;
-
-        try {
-          const response = await apiService.profile.getMe();
-          const profileData = normalizeProfile(response.data?.data || {});
-
-          if (isActive) {
-            setProfile(profileData);
-          }
-
-          if (user && updateUser) {
-            await updateUser({ ...user, ...profileData });
-          }
-        } catch (error) {
-          console.warn('Could not refresh profile:', error.response?.data?.message || error.message);
-        }
-      };
-
-      fetchProfile();
-
-      return () => {
-        isActive = false;
-      };
-    }, [isAuthenticated, user?.id])
+      refreshProfile();
+    }, [refreshProfile]),
   );
 
-  const displayName = [profile.first_name, profile.last_name].filter(Boolean).join(' ') || user?.username || "Welcome User";
+  const displayName =
+    [profile.first_name, profile.last_name].filter(Boolean).join(" ") ||
+    user?.username ||
+    "Welcome User";
   const avatarUrl = profile.avatar_url || user?.avatar_url || user?.avatarUrl;
 
   const handleLogOut = async () => {
@@ -82,18 +84,13 @@ const ProfileScreen = () => {
 
       // Call backend logout endpoint with token
       try {
-        await axios.post(
-          `http://${ip}:8000/api/v1/auth/logout`,
-          {},
-          {
-            headers: {
-              Authorization: `Bearer ${authToken}`
-            }
-          }
-        );
-        console.log('✅ Logout API call successful');
+        await apiService.auth.logout();
+        console.log("✅ Logout API call successful");
       } catch (apiError) {
-        console.warn('⚠️ Logout API call failed (continuing with local logout):', apiError.message);
+        console.warn(
+          "⚠️ Logout API call failed (continuing with local logout):",
+          apiError.message,
+        );
         // Continue with local logout even if API fails
       }
 
@@ -103,16 +100,15 @@ const ProfileScreen = () => {
       // Navigate to Welcome screen
       navigation.reset({
         index: 0,
-        routes: [{ name: 'Welcome' }],
+        routes: [{ name: "Welcome" }],
       });
-
     } catch (error) {
-      console.error('❌ Logout error:', error);
+      console.error("❌ Logout error:", error);
       // Even if there's an error, try to clear local state
       await logout();
       navigation.reset({
         index: 0,
-        routes: [{ name: 'Welcome' }],
+        routes: [{ name: "Welcome" }],
       });
     } finally {
       setIsLoggingOut(false);
@@ -131,7 +127,8 @@ const ProfileScreen = () => {
       console.error("❌ Delete account error:", error);
       Alert.alert(
         "Delete Failed",
-        error.response?.data?.message || "We could not delete your account right now. Please try again."
+        error.response?.data?.message ||
+          "We could not delete your account right now. Please try again.",
       );
       setIsDeletingAccount(false);
     }
@@ -151,7 +148,7 @@ const ProfileScreen = () => {
           style: "destructive",
           onPress: performDeleteAccount,
         },
-      ]
+      ],
     );
   };
 
@@ -165,27 +162,30 @@ const ProfileScreen = () => {
     return (
       <View style={styles.container}>
         <StatusBar barStyle="light-content" backgroundColor="#1995AD" />
-        
+
         {/* Header Section */}
         <View style={styles.headerSection}>
           <View style={styles.statusBarSpacer} />
           <View style={styles.profileHeader}>
             <View style={styles.profileImageContainer}>
-              <Image
-                source={avatarUrl ? { uri: avatarUrl } : require("../assets/images/me.jpg")}
-                style={styles.profileImage}
-              />
+              {avatarUrl ? (
+                <Image source={{ uri: avatarUrl }} style={styles.profileImage} />
+              ) : (
+                <View style={[styles.profileImage, styles.profileInitial]}>
+                  <Text style={styles.profileInitialText}>
+                    {String(displayName || "?").charAt(0).toUpperCase()}
+                  </Text>
+                </View>
+              )}
               <View style={styles.onlineIndicator} />
             </View>
-            
+
             <View style={styles.profileInfo}>
-              <Text style={styles.userName}>
-                {displayName}
-              </Text>
+              <Text style={styles.userName}>{displayName}</Text>
               <Text style={styles.userEmail}>
                 {user?.email || "No email found"}
               </Text>
-              
+
               <TouchableOpacity
                 style={styles.editButton}
                 onPress={() => navigation.navigate("Personal Info")}
@@ -197,14 +197,43 @@ const ProfileScreen = () => {
           </View>
         </View>
 
-        <ScrollView style={styles.scrollContainer} showsVerticalScrollIndicator={false}>
+        <ScrollView
+          style={styles.scrollContainer}
+          showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              tintColor="#1995AD"
+              colors={["#1995AD"]}
+            />
+          }
+        >
           <SafeAreaView style={styles.contentArea}>
             {/* Itinerary Section */}
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>My Itineraries</Text>
+              <Text style={styles.sectionTitle}>My Trips</Text>
               <View style={styles.menuContainer}>
                 <MenuItem
-                  icon={<MaterialCommunityIcons name="map-clock" size={22} color="#1995AD" />}
+                  icon={
+                    <MaterialCommunityIcons
+                      name="briefcase-clock"
+                      size={22}
+                      color="#1995AD"
+                    />
+                  }
+                  title="My Bookings"
+                  subtitle="Track reservations, invoices, and stays"
+                  onPress={() => navigation.navigate("Bookings")}
+                />
+                <MenuItem
+                  icon={
+                    <MaterialCommunityIcons
+                      name="map-clock"
+                      size={22}
+                      color="#1995AD"
+                    />
+                  }
                   title="Saved Itineraries"
                   subtitle="View your saved trip plans"
                   onPress={() => navigation.navigate("Saved Itineraries")}
@@ -218,17 +247,31 @@ const ProfileScreen = () => {
               <Text style={styles.sectionTitle}>Account</Text>
               <View style={styles.menuContainer}>
                 <MenuItem
-                  icon={<FontAwesome6 name="user-large" size={20} color="#1995AD" />}
+                  icon={
+                    <FontAwesome6 name="user-large" size={20} color="#1995AD" />
+                  }
                   title="Edit Profile"
                   onPress={() => navigation.navigate("Personal Info")}
                 />
                 <MenuItem
-                  icon={<MaterialCommunityIcons name="security" size={22} color="#1995AD" />}
+                  icon={
+                    <MaterialCommunityIcons
+                      name="security"
+                      size={22}
+                      color="#1995AD"
+                    />
+                  }
                   title="Security"
                   onPress={() => navigation.navigate("Security")}
                 />
                 <MenuItem
-                  icon={<MaterialIcons name="privacy-tip" size={22} color="#1995AD" />}
+                  icon={
+                    <MaterialIcons
+                      name="privacy-tip"
+                      size={22}
+                      color="#1995AD"
+                    />
+                  }
                   title="Privacy"
                   onPress={() => navigation.navigate("Privacy")}
                 />
@@ -237,10 +280,16 @@ const ProfileScreen = () => {
                     isDeletingAccount ? (
                       <ActivityIndicator size="small" color="#FF3B30" />
                     ) : (
-                      <MaterialIcons name="delete-forever" size={22} color="#FF3B30" />
+                      <MaterialIcons
+                        name="delete-forever"
+                        size={22}
+                        color="#FF3B30"
+                      />
                     )
                   }
-                  title={isDeletingAccount ? "Deleting Account..." : "Delete Account"}
+                  title={
+                    isDeletingAccount ? "Deleting Account..." : "Delete Account"
+                  }
                   subtitle="Permanently remove your account data"
                   onPress={handleDeleteAccount}
                   showBorder={false}
@@ -255,22 +304,37 @@ const ProfileScreen = () => {
               <Text style={styles.sectionTitle}>Preferences</Text>
               <View style={styles.menuContainer}>
                 <MenuItem
-                  icon={<MaterialIcons name="attach-money" size={22} color="#1995AD" />}
+                  icon={
+                    <MaterialIcons
+                      name="attach-money"
+                      size={22}
+                      color="#1995AD"
+                    />
+                  }
                   title="Currency"
                   subtitle={`${getCurrencySymbol()} ${selectedCurrency}`}
                   onPress={() => setShowCurrencyPicker(true)}
                 />
                 <MenuItem
-                  icon={<Ionicons name="notifications" size={22} color="#1995AD" />}
+                  icon={
+                    <Ionicons name="notifications" size={22} color="#1995AD" />
+                  }
                   title="Notifications"
                   subtitle="Manage notification settings"
-                  onPress={() => Alert.alert('Coming Soon', 'Notification settings will be available soon!')}
+                  onPress={() =>
+                    Alert.alert(
+                      "Coming Soon",
+                      "Notification settings will be available soon!",
+                    )
+                  }
                 />
                 <MenuItem
                   icon={<Entypo name="language" size={20} color="#1995AD" />}
                   title="Language"
                   subtitle="English (US)"
-                  onPress={() => Alert.alert('Coming Soon', 'Language settings coming soon!')}
+                  onPress={() =>
+                    Alert.alert("Coming Soon", "Language settings coming soon!")
+                  }
                   showBorder={false}
                 />
               </View>
@@ -291,7 +355,9 @@ const ProfileScreen = () => {
                   onPress={() => navigation.navigate("HelpSupport")}
                 />
                 <MenuItem
-                  icon={<MaterialIcons name="policy" size={22} color="#1995AD" />}
+                  icon={
+                    <MaterialIcons name="policy" size={22} color="#1995AD" />
+                  }
                   title="Terms & Conditions"
                   onPress={() => navigation.navigate("TermsCondition")}
                 />
@@ -312,7 +378,10 @@ const ProfileScreen = () => {
 
             {/* Logout Button */}
             <TouchableOpacity
-              style={[styles.logoutButton, isLoggingOut && styles.logoutButtonDisabled]}
+              style={[
+                styles.logoutButton,
+                isLoggingOut && styles.logoutButtonDisabled,
+              ]}
               onPress={handleLogOut}
               disabled={isLoggingOut}
             >
@@ -328,7 +397,7 @@ const ProfileScreen = () => {
                 </>
               )}
             </TouchableOpacity>
-            
+
             <View style={styles.bottomSpacing} />
           </SafeAreaView>
         </ScrollView>
@@ -338,7 +407,15 @@ const ProfileScreen = () => {
 };
 
 // Reusable MenuItem Component
-const MenuItem = ({ icon, title, subtitle, onPress, showBorder = true, danger = false, disabled = false }) => {
+const MenuItem = ({
+  icon,
+  title,
+  subtitle,
+  onPress,
+  showBorder = true,
+  danger = false,
+  disabled = false,
+}) => {
   return (
     <TouchableOpacity
       style={[
@@ -351,15 +428,25 @@ const MenuItem = ({ icon, title, subtitle, onPress, showBorder = true, danger = 
       disabled={disabled}
     >
       <View style={styles.menuItemLeft}>
-        <View style={[styles.iconContainer, danger && styles.dangerIconContainer]}>
+        <View
+          style={[styles.iconContainer, danger && styles.dangerIconContainer]}
+        >
           {icon}
         </View>
         <View style={styles.menuItemTextContainer}>
-          <Text style={[styles.menuItemText, danger && styles.dangerMenuItemText]}>{title}</Text>
+          <Text
+            style={[styles.menuItemText, danger && styles.dangerMenuItemText]}
+          >
+            {title}
+          </Text>
           {subtitle && <Text style={styles.menuItemSubtitle}>{subtitle}</Text>}
         </View>
       </View>
-      <Ionicons name="chevron-forward" size={20} color={danger ? "#FF3B30" : "#8E8E93"} />
+      <Ionicons
+        name="chevron-forward"
+        size={20}
+        color={danger ? "#FF3B30" : "#8E8E93"}
+      />
     </TouchableOpacity>
   );
 };
@@ -367,6 +454,8 @@ const MenuItem = ({ icon, title, subtitle, onPress, showBorder = true, danger = 
 export default ProfileScreen;
 
 const styles = StyleSheet.create({
+  profileInitial: { alignItems: "center", justifyContent: "center", backgroundColor: "#E8F4F6" },
+  profileInitialText: { fontSize: 34, fontWeight: "700", color: "#1995AD" },
   container: {
     flex: 1,
     backgroundColor: "#1995AD",
@@ -378,7 +467,7 @@ const styles = StyleSheet.create({
     borderBottomRightRadius: 25,
   },
   statusBarSpacer: {
-    height: Platform.OS === 'ios' ? 44 : StatusBar.currentHeight || 24,
+    height: Platform.OS === "ios" ? 44 : StatusBar.currentHeight || 24,
   },
   profileHeader: {
     flexDirection: "row",
@@ -461,12 +550,9 @@ const styles = StyleSheet.create({
     backgroundColor: "white",
     borderRadius: 12,
     shadowColor: "#000",
-    shadowOffset: {
-      width: 0,
-      height: 1,
-    },
+    shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
-    shadowRadius: 3,
+    shadowRadius: 4,
     elevation: 3,
   },
   menuItem: {
@@ -492,7 +578,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: "rgba(25, 149, 173, 0.1)",
+    backgroundColor: "rgba(25, 149, 173, 0.12)",
     justifyContent: "center",
     alignItems: "center",
     marginRight: 12,

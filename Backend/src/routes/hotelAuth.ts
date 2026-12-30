@@ -5,6 +5,9 @@ import express from 'express';
 import { Request, Response } from 'express';
 import { HotelAuthenticationService } from '../services/hotelAuthService';
 import { authMiddleware } from '../middleware/authMiddleware';
+import { authRateLimit } from '../middleware/rateLimit';
+import { rolesAndPermissions } from '../middleware/RolesAndPermissions';
+import { hotelAuthMiddleware } from '../middleware/hotelAuthMiddleware';
 
 const Router = express.Router();
 const hotelAuthService = new HotelAuthenticationService();
@@ -14,7 +17,7 @@ const hotelAuthService = new HotelAuthenticationService();
  * Hotel login with Hotel ID and password
  * Body: { hotel_id: string, password: string }
  */
-Router.post('/login', async (req: Request, res: Response) => {
+Router.post('/login', authRateLimit, async (req: Request, res: Response) => {
   hotelAuthService.loginWithHotelId(req, res);
 });
 
@@ -23,7 +26,7 @@ Router.post('/login', async (req: Request, res: Response) => {
  * Set or update hotel password (admin only)
  * Body: { hotel_id: string, new_password: string }
  */
-Router.post('/set-password', authMiddleware, async (req: Request, res: Response) => {
+Router.post('/set-password', authMiddleware, rolesAndPermissions.viaAdminOnly, async (req: Request, res: Response) => {
   hotelAuthService.setHotelPassword(req, res);
 });
 
@@ -31,7 +34,7 @@ Router.post('/set-password', authMiddleware, async (req: Request, res: Response)
  * GET /hotel-auth/me
  * Get current hotel data (requires authentication)
  */
-Router.get('/me', authMiddleware, async (req: Request, res: Response) => {
+Router.get('/me', hotelAuthMiddleware, async (req: Request, res: Response) => {
   hotelAuthService.getHotelData(req, res);
 });
 

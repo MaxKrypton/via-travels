@@ -1,7 +1,7 @@
 // Backend/src/repository/Booking.ts
 
 import { database } from '../utils/config/database';
-import { bookings, hotels, bookingRoomTypes, room } from '../utils/config/schema';
+import { bookings, hotels, bookingItems, bookingRoomTypes, room } from '../utils/config/schema';
 import { eq, and, gte, lt, desc } from 'drizzle-orm';
 
 export interface BookingDetails {
@@ -11,6 +11,9 @@ export interface BookingDetails {
   check_in_date: Date;
   check_out_date: Date;
   total_price: string;
+  subtotal: string | null;
+  tax_total: string | null;
+  service_fee_total: string | null;
   currency: string;
   payment_status: string;
   tx_ref: string | null;
@@ -24,6 +27,8 @@ export interface BookingDetails {
     room_type: string;
     num_rooms: number;
     num_guests: number;
+    price_per_night?: string;
+    subtotal?: string;
   }>;
 }
 
@@ -56,6 +61,8 @@ export interface Invoice {
 
   // Payment
   subtotal: string;
+  discount: string;
+  service_fee: string;
   tax: string;
   total: string;
   currency: string;
@@ -79,6 +86,9 @@ export class BookingRepository {
           check_in_date: bookings.check_in_date,
           check_out_date: bookings.check_out_date,
           total_price: bookings.total_price,
+          subtotal: bookings.subtotal,
+          tax_total: bookings.tax_total,
+          service_fee_total: bookings.service_fee_total,
           currency: bookings.currency,
           payment_status: bookings.payment_status,
           tx_ref: bookings.tx_ref,
@@ -99,7 +109,7 @@ export class BookingRepository {
       // Filter by status if provided
       let filteredResults = results;
       if (status === 'upcoming') {
-        filteredResults = results.filter(b => new Date(b.check_in_date) > now && !b.cancelled);
+        filteredResults = results.filter(b => new Date(b.check_out_date) > now && !b.cancelled);
       } else if (status === 'completed') {
         filteredResults = results.filter(b => new Date(b.check_out_date) < now && !b.cancelled);
       } else if (status === 'cancelled') {
@@ -137,6 +147,9 @@ export class BookingRepository {
           check_in_date: bookings.check_in_date,
           check_out_date: bookings.check_out_date,
           total_price: bookings.total_price,
+          subtotal: bookings.subtotal,
+          tax_total: bookings.tax_total,
+          service_fee_total: bookings.service_fee_total,
           currency: bookings.currency,
           payment_status: bookings.payment_status,
           tx_ref: bookings.tx_ref,
@@ -152,7 +165,8 @@ export class BookingRepository {
         .where(
           and(
             eq(bookings.user_id, userId),
-            gte(bookings.check_in_date, now),
+            // Until check-out, so a guest can still find the booking during the stay.
+            gte(bookings.check_out_date, now),
             eq(bookings.cancelled, false)
           )
         )
@@ -189,6 +203,9 @@ export class BookingRepository {
           check_in_date: bookings.check_in_date,
           check_out_date: bookings.check_out_date,
           total_price: bookings.total_price,
+          subtotal: bookings.subtotal,
+          tax_total: bookings.tax_total,
+          service_fee_total: bookings.service_fee_total,
           currency: bookings.currency,
           payment_status: bookings.payment_status,
           tx_ref: bookings.tx_ref,
@@ -239,6 +256,9 @@ export class BookingRepository {
           check_in_date: bookings.check_in_date,
           check_out_date: bookings.check_out_date,
           total_price: bookings.total_price,
+          subtotal: bookings.subtotal,
+          tax_total: bookings.tax_total,
+          service_fee_total: bookings.service_fee_total,
           currency: bookings.currency,
           payment_status: bookings.payment_status,
           tx_ref: bookings.tx_ref,
@@ -278,7 +298,22 @@ export class BookingRepository {
   // Get rooms for a booking
   private async getBookingRooms(bookingId: string) {
     try {
-      const rooms = await database
+      const itemRooms = await database
+        .select({
+          room_type: bookingItems.description,
+          num_rooms: bookingItems.quantity,
+          num_guests: bookingItems.num_guests,
+          price_per_night: bookingItems.unit_price,
+          subtotal: bookingItems.subtotal,
+        })
+        .from(bookingItems)
+        .where(and(eq(bookingItems.booking_id, bookingId), eq(bookingItems.item_type, 'room')));
+
+      if (itemRooms.length > 0) {
+        return itemRooms;
+      }
+
+      const legacyRooms = await database
         .select({
           room_type: room.type,
           num_rooms: bookingRoomTypes.num_rooms,
@@ -288,7 +323,7 @@ export class BookingRepository {
         .leftJoin(room, eq(bookingRoomTypes.roomTypeId, room.id))
         .where(eq(bookingRoomTypes.booking_id, bookingId));
 
-      return rooms;
+      return legacyRooms;
     } catch (error) {
       console.error('Error fetching booking rooms:', error);
       return [];
@@ -307,20 +342,27 @@ export class BookingRepository {
       // Calculate number of nights
       const checkIn = new Date(booking.check_in_date);
       const checkOut = new Date(booking.check_out_date);
-      const numNights = Math.ceil((checkOut.getTime() - checkIn.getTime()) / (1000 * 60 * 60 * 24));
+      const numNights = Math.max(1, Math.ceil((checkOut.getTime() - checkIn.getTime()) / (1000 * 60 * 60 * 24)));
 
-      // Calculate tax (assuming 10%)
-      const subtotal = parseFloat(booking.total_price);
-      const tax = subtotal * 0.10;
-      const total = subtotal + tax;
+      const bookingTotal = parseFloat(booking.total_price || '0');
+      const roomSubtotal = booking.rooms.reduce(
+        (sum, bookedRoom) => sum + parseFloat(bookedRoom.subtotal || '0'),
+        0,
+      );
+      const subtotal = parseFloat(booking.subtotal || '') || roomSubtotal || bookingTotal;
+      const tax = parseFloat(booking.tax_total || '') || 0;
+      const serviceFee = parseFloat(booking.service_fee_total || '') || 0;
+      const total = bookingTotal;
+      // Whatever the other lines do not explain is the discount the guest got.
+      const discount = Math.max(0, subtotal + serviceFee + tax - total);
 
       // Generate invoice number
       const invoiceNumber = `INV-${booking.id.substring(0, 8).toUpperCase()}-${new Date().getFullYear()}`;
 
       // Calculate price per room type
       const roomsWithPrices = booking.rooms.map(room => {
-        const pricePerNight = subtotal / (numNights * room.num_rooms);
-        const subtotal_room = pricePerNight * numNights * room.num_rooms;
+        const pricePerNight = parseFloat(room.price_per_night || '') || subtotal / (numNights * room.num_rooms);
+        const subtotal_room = parseFloat(room.subtotal || '') || pricePerNight * numNights * room.num_rooms;
 
         return {
           ...room,
@@ -352,6 +394,8 @@ export class BookingRepository {
 
         // Payment
         subtotal: subtotal.toFixed(2),
+        discount: discount.toFixed(2),
+        service_fee: serviceFee.toFixed(2),
         tax: tax.toFixed(2),
         total: total.toFixed(2),
         currency: booking.currency,

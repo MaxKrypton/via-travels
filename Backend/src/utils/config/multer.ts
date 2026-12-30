@@ -13,5 +13,5 @@ export interface MulterRequest extends Request {
 const storage = multer.memoryStorage();
 
 // Initialize multer with the storage configuration
-export const upload = multer({ storage });
+export const upload = multer({ storage, limits: { fileSize: 150 * 1024 * 1024 } });
 

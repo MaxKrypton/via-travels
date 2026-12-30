@@ -15,11 +15,16 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.complaintsRoutes = void 0;
 const express_1 = __importDefault(require("express"));
 const Client_complaints_1 = require("../services/Client.complaints");
+const authMiddleware_1 = require("../middleware/authMiddleware");
+const multer_1 = require("../utils/config/multer");
 const Router = express_1.default.Router();
-Router.post('/send', (req, res) => __awaiter(void 0, void 0, void 0, function* () {
+Router.post('/send', authMiddleware_1.authMiddleware, (req, res) => __awaiter(void 0, void 0, void 0, function* () {
     Client_complaints_1.ComplaintService.sendComplaints(req, res);
 }));
-Router.post('/glitch/send', (req, res) => __awaiter(void 0, void 0, void 0, function* () {
+Router.post('/glitch/send', authMiddleware_1.authMiddleware, (req, res) => __awaiter(void 0, void 0, void 0, function* () {
     Client_complaints_1.ComplaintService.softwareGlitchComplaints(req, res);
+}));
+Router.post('/problem-report', authMiddleware_1.authMiddleware, multer_1.upload.array('screenshots', 3), (req, res) => __awaiter(void 0, void 0, void 0, function* () {
+    Client_complaints_1.ComplaintService.problemReport(req, res);
 }));
 exports.complaintsRoutes = Router;

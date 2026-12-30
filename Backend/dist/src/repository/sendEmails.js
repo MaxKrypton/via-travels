@@ -9,6 +9,7 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
     });
 };
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.sendBookingPaymentLinkEmail = sendBookingPaymentLinkEmail;
 exports.sendComplainsEmail = sendComplainsEmail;
 exports.sendHotelManagementCredentials = sendHotelManagementCredentials;
 exports.sendForgotPasswordEmail = sendForgotPasswordEmail;
@@ -18,6 +19,7 @@ exports.inviteHotelManager = inviteHotelManager;
 exports.inviteCustomer = inviteCustomer;
 exports.softwareGlitchEmail = softwareGlitchEmail;
 exports.sendVerificationEmail = sendVerificationEmail;
+exports.sendPasswordResetEmail = sendPasswordResetEmail;
 const mailjet_1 = require("../repository/mailjet");
 const nodemailer_1 = require("../repository/nodemailer");
 const EmailingTemplates_1 = require("../utils/EmailingTemplates");
@@ -33,8 +35,134 @@ function sendEmailWithFallback(data) {
         }
     });
 }
+function sendBookingPaymentLinkEmail(_a) {
+    return __awaiter(this, arguments, void 0, function* ({ email, firstname, hotelName, amount, currency, checkoutLink, checkInDate, checkOutDate, roomsBooked, guests, bookingId, }) {
+        const guestName = firstname || "traveler";
+        const formattedAmount = `${currency} ${Number(amount || 0).toLocaleString()}`;
+        const checkIn = checkInDate.toDateString();
+        const checkOut = checkOutDate.toDateString();
+        const emailTemplate = `
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <style>
+        body {
+          font-family: Arial, sans-serif;
+          line-height: 1.6;
+          color: #1f2933;
+          margin: 0;
+          padding: 0;
+          background-color: #f5f7fa;
+        }
+        .container {
+          max-width: 600px;
+          margin: 0 auto;
+          padding: 20px;
+        }
+        .header {
+          background: linear-gradient(135deg, #1995AD 0%, #12677A 100%);
+          color: #ffffff;
+          padding: 28px 24px;
+          border-radius: 12px 12px 0 0;
+        }
+        .header h1 {
+          margin: 0;
+          font-size: 26px;
+        }
+        .content {
+          background-color: #ffffff;
+          padding: 28px 24px;
+          border-left: 1px solid #e5e7eb;
+          border-right: 1px solid #e5e7eb;
+        }
+        .summary {
+          background-color: #f0fafc;
+          border: 1px solid #d5f0f5;
+          border-radius: 10px;
+          padding: 16px;
+          margin: 20px 0;
+        }
+        .summary-row {
+          margin: 6px 0;
+        }
+        .button {
+          display: inline-block;
+          padding: 14px 28px;
+          background-color: #1995AD;
+          color: #ffffff !important;
+          text-decoration: none;
+          border-radius: 8px;
+          font-weight: bold;
+          margin: 18px 0;
+        }
+        .link-text {
+          word-break: break-all;
+          color: #1995AD;
+          background-color: #edf7f9;
+          padding: 12px;
+          border-radius: 8px;
+          font-size: 13px;
+        }
+        .note {
+          color: #6b7280;
+          font-size: 14px;
+        }
+        .footer {
+          background-color: #eef2f5;
+          color: #6b7280;
+          text-align: center;
+          padding: 16px;
+          border-radius: 0 0 12px 12px;
+          font-size: 12px;
+        }
+      </style>
+    </head>
+    <body>
+      <div class="container">
+        <div class="header">
+          <h1>Complete your hotel booking</h1>
+        </div>
+        <div class="content">
+          <p>Hi ${guestName},</p>
+          <p>Your booking${hotelName ? ` at <strong>${hotelName}</strong>` : ""} is almost ready. Use the payment link below to secure your reservation.</p>
+
+          <div class="summary">
+            ${bookingId ? `<div class="summary-row"><strong>Booking ID:</strong> ${bookingId}</div>` : ""}
+            <div class="summary-row"><strong>Hotel:</strong> ${hotelName || "Selected hotel"}</div>
+            <div class="summary-row"><strong>Dates:</strong> ${checkIn} to ${checkOut}</div>
+            <div class="summary-row"><strong>Rooms:</strong> ${roomsBooked}</div>
+            <div class="summary-row"><strong>Guests:</strong> ${guests}</div>
+            <div class="summary-row"><strong>Amount:</strong> ${formattedAmount}</div>
+          </div>
+
+          <div style="text-align: center;">
+            <a href="${checkoutLink}" class="button">Pay securely</a>
+          </div>
+
+          <p class="note">If the button does not open, copy and paste this link into your browser:</p>
+          <div class="link-text">${checkoutLink}</div>
+
+          <p class="note">For your security, complete payment soon before the checkout session expires.</p>
+          <p>Best regards,<br><strong>The Via Travels Team</strong></p>
+        </div>
+        <div class="footer">
+          <p>&copy; ${new Date().getFullYear()} Via Travels. All rights reserved.</p>
+        </div>
+      </div>
+    </body>
+    </html>
+  `;
+        yield sendEmailWithFallback({
+            to: email,
+            toName: firstname || email,
+            subject: 'Complete your Via Travels booking payment',
+            htmlPart: emailTemplate,
+            textPart: `Complete your booking payment here: ${checkoutLink}`,
+        });
+    });
+}
 function sendComplainsEmail(_a) {
-    return __awaiter(this, arguments, void 0, function* ({ firstname, complainerEmail, hotelName, subject, message }) {
+    return __awaiter(this, arguments, void 0, function* ({ firstname, complainerEmail, hotelName, subject, message, attachments }) {
         // Get the complaint email template
         const complainsEmails = EmailingTemplates_1.emailingOptions.clientComplains(firstname, complainerEmail, hotelName, subject, message);
         const viaEmail = "atnestly@gmail.com";
@@ -44,6 +172,7 @@ function sendComplainsEmail(_a) {
                 toName: "Hotel Complaints Team",
                 subject: subject,
                 htmlPart: complainsEmails,
+                attachments,
             });
         }
         catch (error) {
@@ -158,9 +287,10 @@ function inviteCustomer(_a) {
 function softwareGlitchEmail(_a) {
     return __awaiter(this, arguments, void 0, function* ({ username, emailTemplate }) {
         // Get the credentials email template
+        const viaEmail = "atnestly@gmail.com";
         try {
             yield sendEmailWithFallback({
-                to: "ialainquentin@gmail.com",
+                to: viaEmail,
                 toName: username,
                 subject: '[Action Needed]: Software Glitch Reported',
                 htmlPart: emailTemplate,
@@ -292,5 +422,17 @@ function sendVerificationEmail(_a) {
             console.error('❌ Failed to send verification email:', error);
             throw new Error('Failed to send verification email');
         }
+    });
+}
+function sendPasswordResetEmail(_a) {
+    return __awaiter(this, arguments, void 0, function* ({ firstname, email, resetLink }) {
+        yield sendEmailWithFallback({
+            to: email,
+            toName: firstname,
+            subject: 'Reset your Via Travels password',
+            htmlPart: `<p>Someone asked to reset the password for this Via Travels account.</p>
+      <p><a href="${resetLink}">Choose a new password</a>. The link works for 15 minutes.</p>
+      <p>If it wasn't you, ignore this email and your password stays the same.</p>`,
+        });
     });
 }

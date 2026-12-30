@@ -1,6 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { tourismRepository } from '../repository/Tourism.entries';
 import { authMiddleware } from '../middleware/authMiddleware';
+import { itineraryRateLimit } from '../middleware/rateLimit';
 import { rolesAndPermissions } from '../middleware/RolesAndPermissions';
 
 export const TourismRoutes = Router();
@@ -11,7 +12,7 @@ TourismRoutes.get('/entries', (req: Request, res: Response) => {
 });
 
 // Protected — generate itinerary
-TourismRoutes.post('/itinerary/generate', authMiddleware, (req: Request, res: Response) => {
+TourismRoutes.post('/itinerary/generate', authMiddleware, itineraryRateLimit, (req: Request, res: Response) => {
   tourismRepository.generateItinerary(req).then(r => res.status(r.status).json(r));
 });
 

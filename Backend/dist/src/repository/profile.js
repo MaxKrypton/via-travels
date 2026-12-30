@@ -312,6 +312,16 @@ class profileRepo {
             }
         });
     }
+    getProfileOwnerId(profileId) {
+        return __awaiter(this, void 0, void 0, function* () {
+            const [profile] = yield database_1.database
+                .select({ userId: schema_1.userProfiles.user_id })
+                .from(schema_1.userProfiles)
+                .where((0, drizzle_orm_1.eq)(schema_1.userProfiles.id, profileId))
+                .limit(1);
+            return profile === null || profile === void 0 ? void 0 : profile.userId;
+        });
+    }
     getAllProfile(req, res) {
         return __awaiter(this, void 0, void 0, function* () {
             try {

@@ -1,5 +1,6 @@
 import React, { createContext, useState, useContext, useEffect } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import apiService from '../services/api';
 
 const CurrencyContext = createContext();
 
@@ -24,9 +25,47 @@ const parseAmount = (amount) => {
 
 export const CurrencyProvider = ({ children }) => {
   const [selectedCurrency, setSelectedCurrency] = useState('RWF');
+  const [currencyInfo, setCurrencyInfo] = useState(CURRENCY_INFO);
+  const [ratesAsOf, setRatesAsOf] = useState(null);
 
   useEffect(() => {
+    let isMounted = true;
     loadCurrency();
+
+    const loadRates = async () => {
+      try {
+        const response = await apiService.payments.getFxRates();
+        const rates = response.data?.data?.rates;
+
+        if (!rates || typeof rates !== 'object') return;
+        if (!isMounted) return;
+
+        setCurrencyInfo((current) => {
+          const next = { ...current };
+          Object.entries(rates).forEach(([code, unitsPerUsd]) => {
+            const numericRate = Number(unitsPerUsd);
+            if (!next[code] || !Number.isFinite(numericRate) || numericRate <= 0) return;
+            next[code] = {
+              ...next[code],
+              rateToUsd: 1 / numericRate,
+            };
+          });
+          return next;
+        });
+
+        if (isMounted) {
+          setRatesAsOf(response.data?.data?.asOf || null);
+        }
+      } catch (error) {
+        console.log('[currency] Using bundled FX fallbacks:', error.message);
+      }
+    };
+
+    loadRates();
+
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   const loadCurrency = async () => {
@@ -53,19 +92,19 @@ export const CurrencyProvider = ({ children }) => {
 
   const convertPrice = (amount, fromCurrency = 'RWF') => {
     const numericAmount = parseAmount(amount);
-    const sourceCurrency = CURRENCY_INFO[fromCurrency] ? fromCurrency : 'RWF';
+    const sourceCurrency = currencyInfo[fromCurrency] ? fromCurrency : 'RWF';
 
     if (sourceCurrency === selectedCurrency) return numericAmount;
 
-    const amountInUsd = numericAmount * CURRENCY_INFO[sourceCurrency].rateToUsd;
-    const converted = amountInUsd / CURRENCY_INFO[selectedCurrency].rateToUsd;
-    return Number(converted.toFixed(CURRENCY_INFO[selectedCurrency].decimals));
+    const amountInUsd = numericAmount * currencyInfo[sourceCurrency].rateToUsd;
+    const converted = amountInUsd / currencyInfo[selectedCurrency].rateToUsd;
+    return Number(converted.toFixed(currencyInfo[selectedCurrency].decimals));
   };
 
   const formatPrice = (amount, fromCurrency = 'RWF', options = {}) => {
     const { showCode = false, approximate = false } = options;
     const converted = convertPrice(amount, fromCurrency);
-    const info = CURRENCY_INFO[selectedCurrency];
+    const info = currencyInfo[selectedCurrency];
     const formatted = converted.toLocaleString(info.locale, {
       minimumFractionDigits: info.decimals === 0 ? 0 : 2,
       maximumFractionDigits: info.decimals
@@ -77,7 +116,7 @@ export const CurrencyProvider = ({ children }) => {
   };
 
   const getCurrencySymbol = (currency = selectedCurrency) => {
-    return CURRENCY_INFO[currency]?.symbol || currency;
+    return currencyInfo[currency]?.symbol || currency;
   };
 
   return (
@@ -88,7 +127,8 @@ export const CurrencyProvider = ({ children }) => {
       formatPrice,
       getCurrencySymbol,
       availableCurrencies: AVAILABLE_CURRENCIES,
-      currencyInfo: CURRENCY_INFO
+      currencyInfo,
+      ratesAsOf
     }}>
       {children}
     </CurrencyContext.Provider>

@@ -313,6 +313,15 @@ export class profileRepo {
 
   }
 
+  async getProfileOwnerId(profileId: string): Promise<string | undefined> {
+    const [profile] = await database
+      .select({ userId: userProfiles.user_id })
+      .from(userProfiles)
+      .where(eq(userProfiles.id, profileId))
+      .limit(1);
+    return profile?.userId;
+  }
+
   async getAllProfile(req: Request, res: Response): Promise<DataResponse> {
     try {
       const profileData = await database

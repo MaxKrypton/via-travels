@@ -139,6 +139,7 @@ export class AuthenticationRepository {
         email_verified: userTable.email_verified,
         user_created_at: userTable.created_at,
         user_updated_at: userTable.updated_at,
+        role: userRolesTable.roles,
 
         // Profile fields (will be null if no profile exists)
         profileId: userProfiles.id,
@@ -154,6 +155,7 @@ export class AuthenticationRepository {
       })
       .from(userTable)
       .leftJoin(userProfiles, eq(userTable.id, userProfiles.user_id))
+      .leftJoin(userRolesTable, eq(userTable.id, userRolesTable.user_id))
       .where(eq(userTable.email, email))
       .limit(1);
 
@@ -182,6 +184,28 @@ export class AuthenticationRepository {
     return user[0];
   }
 
+  async findUserByIdForAuth(userId: string): Promise<any> {
+    const user = await database
+      .select({
+        id: userTable.id,
+        username: userTable.username,
+        email: userTable.email,
+        password: userTable.password,
+        email_verified: userTable.email_verified,
+        preferred_language: userProfiles.preferred_language,
+        preferred_currency: userProfiles.preferred_currency,
+        phone_number: userProfiles.phone_number,
+        role: userRolesTable.roles
+      })
+      .from(userTable)
+      .leftJoin(userProfiles, eq(userTable.id, userProfiles.user_id))
+      .leftJoin(userRolesTable, eq(userTable.id, userRolesTable.user_id))
+      .where(eq(userTable.id, userId))
+      .limit(1);
+
+    return user[0];
+  }
+
   async findUserById(userId: string): Promise<object[]> {
     const user = await database
       .select()
@@ -203,23 +227,29 @@ export class AuthenticationRepository {
   }
 
   async generateToken(email: string): Promise<string> {
-    const token = jwt.sign({ email }, SECRETS.ACCESS_TOKEN_SECRET, { expiresIn: '7d' });
-    return token;
+    return jwt.sign({ email, purpose: 'access' }, SECRETS.ACCESS_TOKEN_SECRET, { expiresIn: '7d' });
   }
 
-  async generateResetToken(email: string): Promise<string> {
-    return jwt.sign({ email }, SECRETS.ACCESS_TOKEN_SECRET, { expiresIn: '15min' });
+  // Each token says what it is for, so an emailed link can never double as a login session.
+  async generateVerifyToken(email: string): Promise<string> {
+    return jwt.sign({ email, purpose: 'verify' }, SECRETS.ACCESS_TOKEN_SECRET, { expiresIn: '7d' });
   }
 
-  async verifyResetToken(token: string): Promise<{ email: string } | null> {
+  private readToken(token: string, purpose: 'verify' | 'reset'): { email: string } | null {
     try {
-      const payload = jwt.verify(token, SECRETS.ACCESS_TOKEN_SECRET) as {
-        email: string;
-      };
-      return payload;
+      const payload = jwt.verify(token, SECRETS.ACCESS_TOKEN_SECRET) as { email: string; purpose?: string };
+      return payload.purpose === purpose ? { email: payload.email } : null;
     } catch (error) {
       return null;
     }
+  }
+
+  async generateResetToken(email: string): Promise<string> {
+    return jwt.sign({ email, purpose: 'reset' }, SECRETS.ACCESS_TOKEN_SECRET, { expiresIn: '15min' });
+  }
+
+  async verifyResetToken(token: string): Promise<{ email: string } | null> {
+    return this.readToken(token, 'reset');
   }
 
   async updateUserPassword(
@@ -233,14 +263,7 @@ export class AuthenticationRepository {
   }
 
   async verifyEmailToken(token: string): Promise<{ email: string } | null> {
-    try {
-      const payload = jwt.verify(token, SECRETS.ACCESS_TOKEN_SECRET) as {
-        email: string;
-      };
-      return payload;
-    } catch (error) {
-      return null;
-    }
+    return this.readToken(token, 'verify');
   }
 
   async markEmailAsVerified(email: string): Promise<void> {

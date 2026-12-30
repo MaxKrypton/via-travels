@@ -30,6 +30,11 @@ export interface EmailData {
   htmlPart?: string;
   templateId?: number;
   variables?: Record<string, any>;
+  attachments?: {
+    filename: string;
+    content: Buffer;
+    contentType?: string;
+  }[];
 }
 
 export const sendEmail = async (emailData: EmailData): Promise<any> => {
@@ -67,6 +72,11 @@ export const sendEmail = async (emailData: EmailData): Promise<any> => {
           TemplateID: emailData.templateId,
           TemplateLanguage: emailData.templateId ? true : undefined,
           Variables: emailData.variables,
+          Attachments: emailData.attachments?.map((attachment) => ({
+            ContentType: attachment.contentType || 'application/octet-stream',
+            Filename: attachment.filename,
+            Base64Content: attachment.content.toString('base64'),
+          })),
         },
       ],
     };
