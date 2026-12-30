@@ -127,7 +127,9 @@ const HotelProfile = ({ route }) => {
         setLoadError(
           error.response?.status === 404
             ? "We could not find this hotel."
-            : "We could not load this hotel. Check your connection and try again.",
+            : error.response
+              ? "Something went wrong on our side while loading this hotel. Please try again soon."
+              : "We could not load this hotel. Check your connection and try again.",
         );
         setIsLoading(false);
       });

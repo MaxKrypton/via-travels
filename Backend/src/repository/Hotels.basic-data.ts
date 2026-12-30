@@ -352,7 +352,7 @@ class Hotels {
       console.error('Hotel Profile Fetch Error:', error);
       return {
         data: null,
-        message: `Error retrieving hotel profile, ${error}`,
+        message: 'We could not load this hotel right now.',
         status: HttpStatusCodes.INTERNAL_SERVER_ERROR,
       };
     }
@@ -385,7 +385,7 @@ class Hotels {
       console.error('Hotel Profile Fetch Error:', error);
       return {
         data: null,
-        message: `Error retrieving hotel profile, ${error}`,
+        message: 'We could not load this hotel right now.',
         status: HttpStatusCodes.INTERNAL_SERVER_ERROR,
       };
     }

@@ -191,6 +191,8 @@ WHERE status = 'pending_payment' AND hold_expires_at IS NULL;
 -- 7. Backfill: booking_room_types -> booking_items
 --    Prices are reconstructed from current room_pricing; where a booking has a
 --    stored total we apportion it instead, so historical receipts stay truthful.
+--    Lines for rooms that have since been deleted are skipped: there is no room
+--    left to point at. Those bookings keep their rows in booking_room_types.
 -- ---------------------------------------------------------------------------
 INSERT INTO booking_items (
   booking_id, item_type, room_id, description, supplier_hotel_id,
@@ -202,11 +204,11 @@ SELECT
   'room'::booking_item_type,
   brt."roomTypeId",
   COALESCE(r.type, 'Room'),
-  r.hotel_id,
+  h.id,
   b.check_in_date,
   b.check_out_date,
-  brt.num_rooms,
-  brt.num_guests,
+  GREATEST(1, brt.num_rooms),
+  GREATEST(1, COALESCE(brt.num_guests, 1)),
   GREATEST(1, DATE_PART('day', b.check_out_date - b.check_in_date)::int) AS units,
   COALESCE(rp.room_fee, 0),
   COALESCE(rp.room_fee, 0) * brt.num_rooms
@@ -216,11 +218,15 @@ SELECT
   COALESCE(b.total_price, 0) / NULLIF(
     (SELECT COUNT(*) FROM booking_room_types x WHERE x.booking_id = brt.booking_id), 0),
   0,
-  b.currency
+  COALESCE(b.currency, 'USD')
 FROM booking_room_types brt
 JOIN bookings b   ON b.id = brt.booking_id
-LEFT JOIN room r  ON r.id = brt."roomTypeId"
-LEFT JOIN room_pricing rp ON rp."roomTypeId" = brt."roomTypeId"
+JOIN room r       ON r.id = brt."roomTypeId"
+LEFT JOIN hotels h ON h.id = r.hotel_id
+-- One price only: a room with two price rows must not be counted twice.
+LEFT JOIN LATERAL (
+  SELECT room_fee FROM room_pricing p WHERE p."roomTypeId" = brt."roomTypeId" LIMIT 1
+) rp ON TRUE
 WHERE NOT EXISTS (
   SELECT 1 FROM booking_items bi WHERE bi.booking_id = brt.booking_id
 );

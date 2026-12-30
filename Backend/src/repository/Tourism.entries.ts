@@ -808,7 +808,13 @@ Rules:
         message: 'Itinerary generated successfully'
       };
     } catch (error) {
-      return { data: null, status: HttpStatusCodes.INTERNAL_SERVER_ERROR, message: `Error: ${error}` };
+      // The reason (no API credit, wrong key, busy) is for us to read, not for the guest.
+      console.error('[planner] could not write an itinerary:', error instanceof Error ? error.message : error);
+      return {
+        data: null,
+        status: HttpStatusCodes.INTERNAL_SERVER_ERROR,
+        message: 'The trip planner is not available right now. Please try again later.',
+      };
     }
   }
 

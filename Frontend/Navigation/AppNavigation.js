@@ -36,6 +36,9 @@ import MyBookingsScreen from "../screens/MyBookingsScreen";
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
 
+// Only the arrow on the back button, not internal screen names like "Home Main".
+const STACK_OPTIONS = { headerBackButtonDisplayMode: "minimal" };
+
 // ── Tab names ────────────────────────────────────────────────────────────────
 const HOME = "Home";
 const SEARCH = "Search";
@@ -78,7 +81,7 @@ const TabNavigator = () => (
 
 // ── Home stack ───────────────────────────────────────────────────────────────
 const HomeStackNavigator = () => (
-  <Stack.Navigator initialRouteName={HOME_MAIN}>
+  <Stack.Navigator initialRouteName={HOME_MAIN} screenOptions={STACK_OPTIONS}>
     <Stack.Screen
       name={HOME_MAIN}
       component={HomeScreen}
@@ -137,7 +140,7 @@ const HomeStackNavigator = () => (
 
 // ── Search stack ─────────────────────────────────────────────────────────────
 const SearchNavigator = () => (
-  <Stack.Navigator initialRouteName={SEARCH_MAIN}>
+  <Stack.Navigator initialRouteName={SEARCH_MAIN} screenOptions={STACK_OPTIONS}>
     <Stack.Screen
       name={SEARCH_MAIN}
       component={SearchScreen}
@@ -187,7 +190,7 @@ const SearchNavigator = () => (
 
 // ── Plan stack (new Via Travels feature) ────────────────────────────────────
 const PlanStackNavigator = () => (
-  <Stack.Navigator initialRouteName={PLAN_MAIN}>
+  <Stack.Navigator initialRouteName={PLAN_MAIN} screenOptions={STACK_OPTIONS}>
     <Stack.Screen
       name={PLAN_MAIN}
       component={ItineraryScreen}
@@ -247,7 +250,7 @@ const PlanStackNavigator = () => (
 
 // ── Profile stack ────────────────────────────────────────────────────────────
 const ProfileNavigator = () => (
-  <Stack.Navigator>
+  <Stack.Navigator screenOptions={STACK_OPTIONS}>
     <Stack.Screen
       name={PROFILE}
       component={ProfileScreen}
