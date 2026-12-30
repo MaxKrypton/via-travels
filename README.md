@@ -187,6 +187,9 @@ An existing database also needs `npm run migrate`, once. It adds the booking, pa
 tables and columns, and does nothing if they are already there. Back up the database first (in Neon,
 create a branch). Without it, hotel pages fail with `column "commission_rate" does not exist`.
 
+To test payments, run `npm run test-hotel`. It adds a room that costs 118 francs with tax. Hide it with
+`npm run test-hotel -- off`.
+
 To make a registered user a Via admin, run `npm run make-admin -- person@example.com`.
 
 If the migration fails, check:
