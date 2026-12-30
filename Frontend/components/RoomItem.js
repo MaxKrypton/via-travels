@@ -78,7 +78,7 @@ const RoomItem = ({ item, count: roomCount = 0, onChangeCount }) => {
           <View style={styles.priceContainer}>
             <Text style={styles.priceLabel}>Price per night</Text>
             <Text style={styles.price}>
-              {roomFee > 0 ? formatPrice(roomFee, roomCurrency) : 'Ask the hotel'}
+              {roomFee > 0 ? formatPrice(roomFee, roomCurrency) : 'Price not set'}
             </Text>
           </View>
 

@@ -49,6 +49,7 @@ const sendEmailViaNodemailer = (emailData) => __awaiter(void 0, void 0, void 0, 
             subject: emailData.subject,
             text: emailData.textPart || 'Please view this email in an HTML-compatible email client.',
             html: emailData.htmlPart,
+            attachments: emailData.attachments,
         };
         console.log('📤 Sending via Gmail SMTP...');
         const info = yield transporter.sendMail(mailOptions);

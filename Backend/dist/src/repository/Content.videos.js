@@ -19,6 +19,7 @@ const schema_1 = require("../utils/config/schema");
 const drizzle_orm_1 = require("drizzle-orm");
 const File_upload_1 = __importDefault(require("./File.upload"));
 const drizzle_orm_2 = require("drizzle-orm");
+const videoRanking_1 = require("../services/videoRanking");
 class VideoRepo {
     uploadVideo(req, res) {
         return __awaiter(this, void 0, void 0, function* () {
@@ -126,6 +127,7 @@ class VideoRepo {
     }
     getAllVideos(req, res) {
         return __awaiter(this, void 0, void 0, function* () {
+            var _a;
             try {
                 const videosData = yield database_1.database
                     .select({
@@ -144,12 +146,20 @@ class VideoRepo {
                         name: schema_1.hotels.name,
                         location: schema_1.hotels.city,
                     },
+                    likes: (0, drizzle_orm_2.sql) `(SELECT COUNT(*)::int FROM ${schema_1.videoLikes} WHERE ${schema_1.videoLikes.video_id} = ${schema_1.videos.id})`,
+                    saves: (0, drizzle_orm_2.sql) `(SELECT COUNT(*)::int FROM ${schema_1.videoSaves} WHERE ${schema_1.videoSaves.video_id} = ${schema_1.videos.id})`,
                 })
                     .from(schema_1.videos)
-                    .leftJoin(schema_1.hotels, (0, drizzle_orm_1.eq)(schema_1.videos.hotel_id, schema_1.hotels.id))
-                    .orderBy((0, drizzle_orm_2.sql) `random()`);
+                    .innerJoin(schema_1.hotels, (0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(schema_1.videos.hotel_id, schema_1.hotels.id), (0, drizzle_orm_1.eq)(schema_1.hotels.status, 'active')));
+                const userId = (_a = req.user) === null || _a === void 0 ? void 0 : _a.id;
+                const [liked, saved] = userId
+                    ? yield Promise.all([
+                        database_1.database.select({ id: schema_1.videoLikes.video_id }).from(schema_1.videoLikes).where((0, drizzle_orm_1.eq)(schema_1.videoLikes.user_id, userId)),
+                        database_1.database.select({ id: schema_1.videoSaves.video_id }).from(schema_1.videoSaves).where((0, drizzle_orm_1.eq)(schema_1.videoSaves.user_id, userId)),
+                    ])
+                    : [[], []];
                 return {
-                    data: videosData,
+                    data: (0, videoRanking_1.rankVideoFeed)(videosData, new Set(liked.map((v) => v.id)), new Set(saved.map((v) => v.id))),
                     status: helpers_1.HttpStatusCodes.OK,
                     message: "Videos Retrieved Successfully"
                 };
@@ -265,7 +275,7 @@ class VideoRepo {
         return __awaiter(this, void 0, void 0, function* () {
             var _a;
             const video_id = req.params.videoId;
-            const user_id = (_a = req.user) === null || _a === void 0 ? void 0 : _a.userId;
+            const user_id = (_a = req.user) === null || _a === void 0 ? void 0 : _a.id;
             if (!user_id) {
                 return {
                     data: '',
@@ -314,7 +324,7 @@ class VideoRepo {
         return __awaiter(this, void 0, void 0, function* () {
             var _a;
             const video_id = req.params.videoId;
-            const user_id = (_a = req.user) === null || _a === void 0 ? void 0 : _a.userId;
+            const user_id = (_a = req.user) === null || _a === void 0 ? void 0 : _a.id;
             if (!user_id) {
                 return {
                     data: '',
@@ -354,7 +364,7 @@ class VideoRepo {
         return __awaiter(this, void 0, void 0, function* () {
             var _a;
             const video_id = req.params.videoId;
-            const user_id = (_a = req.user) === null || _a === void 0 ? void 0 : _a.userId;
+            const user_id = (_a = req.user) === null || _a === void 0 ? void 0 : _a.id;
             if (!user_id) {
                 return {
                     data: '',
@@ -403,7 +413,7 @@ class VideoRepo {
         return __awaiter(this, void 0, void 0, function* () {
             var _a;
             const video_id = req.params.videoId;
-            const user_id = (_a = req.user) === null || _a === void 0 ? void 0 : _a.userId;
+            const user_id = (_a = req.user) === null || _a === void 0 ? void 0 : _a.id;
             if (!user_id) {
                 return {
                     data: '',
@@ -442,7 +452,7 @@ class VideoRepo {
     getUserLikedVideos(req, res) {
         return __awaiter(this, void 0, void 0, function* () {
             var _a;
-            const user_id = (_a = req.user) === null || _a === void 0 ? void 0 : _a.userId;
+            const user_id = (_a = req.user) === null || _a === void 0 ? void 0 : _a.id;
             if (!user_id) {
                 return {
                     data: '',
@@ -477,7 +487,7 @@ class VideoRepo {
     getUserSavedVideos(req, res) {
         return __awaiter(this, void 0, void 0, function* () {
             var _a;
-            const user_id = (_a = req.user) === null || _a === void 0 ? void 0 : _a.userId;
+            const user_id = (_a = req.user) === null || _a === void 0 ? void 0 : _a.id;
             if (!user_id) {
                 return {
                     data: '',

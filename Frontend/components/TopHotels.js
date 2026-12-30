@@ -15,7 +15,7 @@ const byRating = (a, b) =>
 
 const TopHotels = () => {
   const navigation = useNavigation();
-  const { hotelData, setCurrentID } = useContext(AuthContext);
+  const { hotelData } = useContext(AuthContext);
   const { formatPrice } = useCurrency();
 
   const topHotels = useMemo(
@@ -28,8 +28,7 @@ const TopHotels = () => {
   );
 
   const openHotel = (hotelId) => {
-    setCurrentID(hotelId);
-    navigation.navigate("Hotel Profile");
+    navigation.navigate("Hotel Profile", { hotelId });
   };
 
   if (topHotels.length === 0) return null;

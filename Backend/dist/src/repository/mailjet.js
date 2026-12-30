@@ -31,7 +31,7 @@ const getMailjetClient = () => {
     return mailjetClient;
 };
 const sendEmail = (emailData) => __awaiter(void 0, void 0, void 0, function* () {
-    var _a;
+    var _a, _b;
     // Validate FROM_EMAIL
     const fromEmail = process.env.FROM_EMAIL;
     if (!fromEmail) {
@@ -63,6 +63,11 @@ const sendEmail = (emailData) => __awaiter(void 0, void 0, void 0, function* () 
                     TemplateID: emailData.templateId,
                     TemplateLanguage: emailData.templateId ? true : undefined,
                     Variables: emailData.variables,
+                    Attachments: (_a = emailData.attachments) === null || _a === void 0 ? void 0 : _a.map((attachment) => ({
+                        ContentType: attachment.contentType || 'application/octet-stream',
+                        Filename: attachment.filename,
+                        Base64Content: attachment.content.toString('base64'),
+                    })),
                 },
             ],
         };
@@ -80,7 +85,7 @@ const sendEmail = (emailData) => __awaiter(void 0, void 0, void 0, function* () 
         console.error(`   Status Code: ${error.statusCode}`);
         console.error(`   Error Name: ${error.name}`);
         console.error(`   Message: ${error.message}`);
-        if ((_a = error.response) === null || _a === void 0 ? void 0 : _a.body) {
+        if ((_b = error.response) === null || _b === void 0 ? void 0 : _b.body) {
             console.error(`   Mailjet Error Response:`, JSON.stringify(error.response.body, null, 2));
         }
         // Check for specific errors

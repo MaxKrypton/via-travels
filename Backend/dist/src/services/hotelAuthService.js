@@ -10,12 +10,24 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
         step((generator = generator.apply(thisArg, _arguments || [])).next());
     });
 };
+var __rest = (this && this.__rest) || function (s, e) {
+    var t = {};
+    for (var p in s) if (Object.prototype.hasOwnProperty.call(s, p) && e.indexOf(p) < 0)
+        t[p] = s[p];
+    if (s != null && typeof Object.getOwnPropertySymbols === "function")
+        for (var i = 0, p = Object.getOwnPropertySymbols(s); i < p.length; i++) {
+            if (e.indexOf(p[i]) < 0 && Object.prototype.propertyIsEnumerable.call(s, p[i]))
+                t[p[i]] = s[p[i]];
+        }
+    return t;
+};
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.HotelAuthenticationService = void 0;
 const helpers_1 = require("../utils/helpers");
+const helpers_2 = require("../utils/helpers");
 const database_1 = require("../utils/config/database");
 const schema_1 = require("../utils/config/schema");
 const drizzle_orm_1 = require("drizzle-orm");
@@ -70,13 +82,12 @@ class HotelAuthenticationService {
                     });
                 }
                 // Generate JWT token with hotel information
-                const tokenSecret = process.env.ACCESS_TOKEN_SECRET;
                 const token = jsonwebtoken_1.default.sign({
                     hotel_id: hotelData.id,
                     hotel_name: hotelData.name,
                     hotel_email: hotelData.business_email,
                     type: 'hotel',
-                }, tokenSecret, { expiresIn: '7d' });
+                }, helpers_2.SECRETS.ACCESS_TOKEN_SECRET, { expiresIn: '7d' });
                 // Set cookie
                 res.cookie("access_token", token, {
                     httpOnly: true,
@@ -161,7 +172,7 @@ class HotelAuthenticationService {
             var _a;
             try {
                 // Extract hotel_id from authenticated request
-                const hotel_id = (_a = req.hotel) === null || _a === void 0 ? void 0 : _a.hotel_id;
+                const hotel_id = (_a = req.hotel) === null || _a === void 0 ? void 0 : _a.id;
                 if (!hotel_id) {
                     return res.status(helpers_1.HttpStatusCodes.UNAUTHORIZED).json({
                         success: false,
@@ -180,10 +191,11 @@ class HotelAuthenticationService {
                         message: 'Hotel not found',
                     });
                 }
+                const _b = hotel[0], { access_password } = _b, hotelWithoutPassword = __rest(_b, ["access_password"]);
                 return res.status(helpers_1.HttpStatusCodes.OK).json({
                     success: true,
                     data: {
-                        hotel: hotel[0]
+                        hotel: hotelWithoutPassword
                     }
                 });
             }

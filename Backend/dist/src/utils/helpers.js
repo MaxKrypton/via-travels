@@ -45,5 +45,8 @@ exports.SECRETS = {
     RESEND_API_KEY: process.env.RESEND_API_KEY,
     FROM_EMAIL: process.env.FROM_EMAIL,
     Node_MailJet_APIKEY_PUBLIC: process.env.Node_MailJet_APIKEY_PUBLIC,
-    Node_MailJet_APIKEY_PRIVATE: process.env.Node_MailJet_APIKEY_PRIVATE
+    Node_MailJet_APIKEY_PRIVATE: process.env.Node_MailJet_APIKEY_PRIVATE,
+    PAYMENT_REDIRECT_URL: process.env.PAYMENT_REDIRECT_URL || 'https://viatravels.rw/payment/callback',
+    BRAND_LOGO_URL: process.env.BRAND_LOGO_URL || 'https://viatravels.rw/logo.png',
+    FLW_SECRET_HASH: process.env.FLW_SECRET_HASH
 };

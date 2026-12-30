@@ -250,7 +250,7 @@ export default function ItineraryScreen({ navigation }) {
   const openHotelProfile = (hotelId) => {
     if (!hotelId) return;
     setCurrentID?.(hotelId);
-    navigation.navigate('Hotel Profile');
+    navigation.navigate('Hotel Profile', { hotelId });
   };
 
   const bookHotel = (hotel, stay) => {

@@ -122,7 +122,7 @@ class AuthenticationService {
                 const { email, id } = user;
                 yield this.repository.createUserRole(roles, id);
                 // Create verification token
-                const verificationToken = yield this.repository.generateToken(email);
+                const verificationToken = yield this.repository.generateVerifyToken(email);
                 const verificationLink = `${req.protocol}://${req.get('host')}/api/v1/auth/verify-email/${verificationToken}`;
                 // ✅ ✅ ✅ SEND VERIFICATION EMAIL ✅ ✅ ✅
                 try {
@@ -178,9 +178,21 @@ class AuthenticationService {
     // Login Service - FIXED VERSION
     login(req, res) {
         return __awaiter(this, void 0, void 0, function* () {
+            var _a;
             const loginData = req.body;
             try {
-                const user = yield this.repository.findUserByEmail(loginData.email);
+                const userId = loginData.user_id || loginData.id;
+                const email = (_a = loginData.email) === null || _a === void 0 ? void 0 : _a.trim().toLowerCase();
+                if (!loginData.password || (!userId && !email)) {
+                    return res.status(helpers_1.HttpStatusCodes.BAD_REQUEST).json({
+                        success: false,
+                        status: helpers_1.HttpStatusCodes.BAD_REQUEST,
+                        message: 'User ID or email and password are required',
+                    });
+                }
+                const user = userId
+                    ? yield this.repository.findUserByIdForAuth(userId)
+                    : yield this.repository.findUserByEmail(email);
                 if (!user) {
                     return res.status(helpers_1.HttpStatusCodes.UNAUTHORIZED).json({
                         success: false,
@@ -205,7 +217,7 @@ class AuthenticationService {
                     });
                 }
                 // Generate token
-                const token = yield this.repository.generateToken(loginData.email);
+                const token = yield this.repository.generateToken(user.email);
                 yield res.cookie("access_token", token, {
                     httpOnly: true,
                     maxAge: 3600000 * 24 * 7
@@ -222,7 +234,8 @@ class AuthenticationService {
                             username: user.username,
                             email: user.email,
                             email_verified: user.email_verified,
-                            auth_provider: user.auth_provider
+                            auth_provider: user.auth_provider,
+                            role: user.role
                         }
                     }
                 });
@@ -241,76 +254,110 @@ class AuthenticationService {
     forgotPassword(req, res) {
         return __awaiter(this, void 0, void 0, function* () {
             const { email } = req.body;
+            // Same answer whether or not the account exists, so nobody can probe for registered emails.
+            const reply = () => res.status(helpers_1.HttpStatusCodes.OK).json({
+                message: 'If an account exists for that email, a password reset link has been sent.',
+            });
             try {
                 const user = yield this.repository.findUserByEmail(email);
-                if (!user) {
-                    return res.status(helpers_1.HttpStatusCodes.NOT_FOUND).json({
-                        message: 'No account found with this email address.',
-                    });
-                }
+                if (!user)
+                    return reply();
                 const resetToken = yield this.repository.generateResetToken(email);
-                const resetLink = `${req.protocol}://${req.get('host')}/api/auth/reset-password/${resetToken}`;
-                return res.status(helpers_1.HttpStatusCodes.OK).json({
-                    message: 'Password reset link has been sent to your email.',
-                    resetLink
-                });
+                const resetLink = `${req.protocol}://${req.get('host')}/api/v1/auth/reset-password/${resetToken}`;
+                yield (0, sendEmails_1.sendPasswordResetEmail)({ firstname: user.username, email: user.email, resetLink });
+                return reply();
             }
             catch (error) {
-                return res.status(helpers_1.HttpStatusCodes.INTERNAL_SERVER_ERROR).json(error);
+                console.error('Forgot password error:', error);
+                return reply();
             }
         });
+    }
+    // The page the emailed link opens
+    resetPasswordPage(req, res) {
+        return res.status(helpers_1.HttpStatusCodes.OK).send(`<!doctype html><html lang="en"><head><meta charset="utf-8" />
+      <meta name="viewport" content="width=device-width, initial-scale=1" /><title>Reset your password</title>
+      <style>body{font-family:Arial,sans-serif;background:#F6F9FA;color:#182527;display:flex;justify-content:center;padding:48px 16px}
+      form{background:#fff;border:1px solid #E8EEF0;border-radius:12px;padding:24px;width:100%;max-width:380px}
+      label{display:block;margin-top:16px;font-size:15px}input{width:100%;box-sizing:border-box;padding:12px;margin-top:6px;font-size:16px}
+      button{width:100%;margin-top:20px;padding:14px;border:0;border-radius:8px;background:#1995AD;color:#fff;font-size:16px}</style></head>
+      <body><form method="post"><h1 style="font-size:22px;margin:0">Reset your password</h1>
+      <label>New password (8 characters or more)<input type="password" name="password" minlength="8" autocomplete="new-password" required></label>
+      <label>Repeat new password<input type="password" name="confirmPassword" minlength="8" autocomplete="new-password" required></label>
+      <button type="submit">Save new password</button></form></body></html>`);
     }
     // Reset Password
     resetPassword(req, res) {
         return __awaiter(this, void 0, void 0, function* () {
             const { resetToken } = req.params;
             const { password, confirmPassword } = req.body;
+            const reply = (status, title, message) => this.wantsHtml(req)
+                ? res.status(status).send(this.verificationHtml(title, message, status === helpers_1.HttpStatusCodes.OK ? 'success' : 'error'))
+                : res.status(status).json({ message });
             try {
+                if (!password || password.length < 8) {
+                    return reply(helpers_1.HttpStatusCodes.BAD_REQUEST, 'Password Too Short', 'Password must be at least 8 characters long');
+                }
                 if (password !== confirmPassword) {
-                    return res.status(helpers_1.HttpStatusCodes.BAD_REQUEST).json({
-                        message: 'Passwords do not match',
-                    });
+                    return reply(helpers_1.HttpStatusCodes.BAD_REQUEST, 'Passwords Do Not Match', 'Passwords do not match');
                 }
                 const tokenPayload = yield this.repository.verifyResetToken(resetToken);
                 if (!tokenPayload) {
-                    return res.status(helpers_1.HttpStatusCodes.BAD_REQUEST).json({
-                        message: 'Invalid or expired reset token',
-                    });
+                    return reply(helpers_1.HttpStatusCodes.BAD_REQUEST, 'Link Expired', 'Invalid or expired reset token');
                 }
                 const hashedPassword = yield this.repository.hashPassword(password);
                 yield this.repository.updateUserPassword(tokenPayload.email, hashedPassword);
-                return res.status(helpers_1.HttpStatusCodes.OK).json({
-                    message: 'Password has been reset successfully',
-                });
+                return reply(helpers_1.HttpStatusCodes.OK, 'Password Changed', 'Password has been reset successfully');
             }
             catch (error) {
-                return res.status(helpers_1.HttpStatusCodes.INTERNAL_SERVER_ERROR).json(error);
+                console.error('Reset password error:', error);
+                return reply(helpers_1.HttpStatusCodes.INTERNAL_SERVER_ERROR, 'Reset Failed', 'Could not reset your password. Please try again.');
             }
         });
     }
     // Update Password
     updatePassword(req, res) {
         return __awaiter(this, void 0, void 0, function* () {
-            const data = req.body;
-            // Check if the user exists
-            const userExists = yield this.repository.checkExistingUser(data.email);
-            if (userExists.emailValidationStatus !== helpers_1.HttpStatusCodes.UNAUTHORIZED) {
-                // user doesn't exist, so we tell the user to register their profile first
-                return res.status(helpers_1.HttpStatusCodes.UNAUTHORIZED).json({
-                    message: "User doesn't exist, register first"
-                });
-            }
-            const { newPassword, confirmPassword } = req.body;
+            var _a;
+            const email = (_a = req.user) === null || _a === void 0 ? void 0 : _a.email;
+            const { currentPassword, newPassword, confirmPassword } = req.body;
             try {
+                if (!email) {
+                    return res.status(helpers_1.HttpStatusCodes.UNAUTHORIZED).json({
+                        message: 'User not authenticated',
+                    });
+                }
+                if (!currentPassword || !newPassword || !confirmPassword) {
+                    return res.status(helpers_1.HttpStatusCodes.BAD_REQUEST).json({
+                        message: 'Current password, new password, and confirmation are required',
+                    });
+                }
+                if (newPassword.length < 8) {
+                    return res.status(helpers_1.HttpStatusCodes.BAD_REQUEST).json({
+                        message: 'Password must be at least 8 characters',
+                    });
+                }
                 if (newPassword !== confirmPassword) {
                     return res.status(helpers_1.HttpStatusCodes.BAD_REQUEST).json({
                         message: 'Passwords do not match',
                     });
                 }
+                const user = yield this.repository.findUserByEmail(email);
+                if (!(user === null || user === void 0 ? void 0 : user.password)) {
+                    return res.status(helpers_1.HttpStatusCodes.BAD_REQUEST).json({
+                        message: 'Password updates are not available for this account',
+                    });
+                }
+                const isCurrentPasswordValid = yield this.repository.comparePasswords(currentPassword, user.password);
+                if (!isCurrentPasswordValid) {
+                    return res.status(helpers_1.HttpStatusCodes.UNAUTHORIZED).json({
+                        message: 'Current password is incorrect',
+                    });
+                }
                 const hashedPassword = yield this.repository.hashPassword(newPassword);
-                yield this.repository.updateUserPassword(data.email, hashedPassword);
+                yield this.repository.updateUserPassword(email, hashedPassword);
                 return res.status(helpers_1.HttpStatusCodes.OK).json({
-                    message: 'Password has been reset successfully',
+                    message: 'Password updated successfully',
                 });
             }
             catch (error) {

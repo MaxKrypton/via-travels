@@ -22,7 +22,7 @@ import apiService from "../services/api";
 const SearchScreen = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [filteredHotels, setFilteredHotels] = useState([]);
-  const { signedIn, hotelData, setCurrentID, saveHotelData } =
+  const { signedIn, hotelData, saveHotelData } =
     useContext(AuthContext);
   const navigation = useNavigation();
   const [searchMode, setSearchMode] = useState("all");
@@ -186,8 +186,7 @@ const SearchScreen = () => {
                 <TouchableOpacity
                   key={item.id || item.hotel_id}
                   onPress={() => {
-                    navigation.navigate("Hotel Profile");
-                    setCurrentID(item.id);
+                    navigation.navigate("Hotel Profile", { hotelId: item.id });
                   }}
                 >
                   <View style={styles.hotelItem}>

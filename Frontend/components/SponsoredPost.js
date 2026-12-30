@@ -10,10 +10,9 @@ import {
   ScrollView,
   Animated,
 } from "react-native";
-import React, { useContext, useState, useRef } from "react";
+import React, { useState, useRef } from "react";
 import { Feather, AntDesign, FontAwesome } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
-import AuthContext from "../context/AuthContext";
 import { LinearGradient } from "expo-linear-gradient";
 import { BlurView } from "expo-blur";
 import { useCurrency } from "../context/CurrencyContext";
@@ -22,7 +21,6 @@ const { width } = Dimensions.get("window");
 
 const SponsoredPost = ({ posts }) => {
   const navigation = useNavigation();
-  const { setCurrentID } = useContext(AuthContext);
   const { formatPrice } = useCurrency();
   const [expandedPost, setExpandedPost] = useState(null);
   const scaleAnim = useRef(new Animated.Value(1)).current;
@@ -169,8 +167,7 @@ const SponsoredPost = ({ posts }) => {
                     style={styles.expandedDetailsButton}
                     onPress={() => {
                       toggleExpand(expandedPost);
-                      navigation.navigate("Hotel Profile");
-                      setCurrentID(expandedPost.hotel_id);
+                      navigation.navigate("Hotel Profile", { hotelId: expandedPost.hotel_id });
                     }}
                   >
                     <Text style={styles.expandedDetailsButtonText}>
@@ -258,8 +255,7 @@ const SponsoredPost = ({ posts }) => {
               style={styles.detailsButton}
               onPress={(e) => {
                 e.stopPropagation();
-                navigation.navigate("Hotel Profile");
-                setCurrentID(item.hotel_id);
+                navigation.navigate("Hotel Profile", { hotelId: item.hotel_id });
               }}
             >
               <Text style={styles.detailsButtonText}>See Details</Text>

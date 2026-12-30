@@ -15,6 +15,25 @@ const sendEmails_1 = require("../repository/sendEmails");
 const EmailingTemplates_1 = require("../utils/EmailingTemplates");
 const sendEmails_2 = require("../repository/sendEmails");
 class Complaints {
+    getUploadedScreenshots(req) {
+        if (!req.files)
+            return [];
+        if (Array.isArray(req.files))
+            return req.files;
+        return Object.values(req.files).flat();
+    }
+    parseDeviceInfo(value) {
+        if (!value)
+            return null;
+        if (typeof value === 'object')
+            return value;
+        try {
+            return JSON.parse(value);
+        }
+        catch (error) {
+            return { details: value };
+        }
+    }
     sendComplaints(req, res) {
         return __awaiter(this, void 0, void 0, function* () {
             var _a, _b;
@@ -60,6 +79,62 @@ class Complaints {
             catch (error) {
                 console.error("Error sending glitch report:", error);
                 return res.status(helpers_1.HttpStatusCodes.INTERNAL_SERVER_ERROR).json({ error: "Failed to send complaint." });
+            }
+        });
+    }
+    problemReport(req, res) {
+        return __awaiter(this, void 0, void 0, function* () {
+            var _a, _b;
+            try {
+                const userData = {
+                    email: (_a = req.user) === null || _a === void 0 ? void 0 : _a.email,
+                    username: (_b = req.user) === null || _b === void 0 ? void 0 : _b.username,
+                };
+                const { hotelName, subject, message, problemType } = req.body;
+                const deviceInfo = this.parseDeviceInfo(req.body.deviceInfo);
+                const screenshots = this.getUploadedScreenshots(req);
+                if (!problemType || !subject || !message) {
+                    return res.status(helpers_1.HttpStatusCodes.BAD_REQUEST).json({
+                        error: "Problem type, subject, and message are required.",
+                    });
+                }
+                const deviceDetails = deviceInfo
+                    ? Object.entries(deviceInfo)
+                        .map(([key, value]) => `${key}: ${value}`)
+                        .join('\n')
+                    : 'Not included';
+                const screenshotDetails = screenshots.length
+                    ? screenshots.map((file) => `- ${file.originalname} (${Math.round(file.size / 1024)} KB)`).join('\n')
+                    : 'No screenshots attached';
+                const reportMessage = [
+                    `Problem Type: ${problemType}`,
+                    `Hotel Name: ${hotelName || 'Not provided'}`,
+                    '',
+                    message,
+                    '',
+                    'Device Information:',
+                    deviceDetails,
+                    '',
+                    'Screenshots:',
+                    screenshotDetails,
+                ].join('\n');
+                yield (0, sendEmails_1.sendComplainsEmail)({
+                    firstname: userData.username,
+                    complainerEmail: userData.email,
+                    hotelName: hotelName || 'General App Issue',
+                    subject: `[${problemType}] ${subject}`,
+                    message: reportMessage,
+                    attachments: screenshots.map((file) => ({
+                        filename: file.originalname,
+                        content: file.buffer,
+                        contentType: file.mimetype,
+                    })),
+                });
+                return res.status(helpers_1.HttpStatusCodes.OK).json({ message: "Problem report sent successfully." });
+            }
+            catch (error) {
+                console.error("Error sending problem report:", error);
+                return res.status(helpers_1.HttpStatusCodes.INTERNAL_SERVER_ERROR).json({ error: "Failed to submit problem report." });
             }
         });
     }

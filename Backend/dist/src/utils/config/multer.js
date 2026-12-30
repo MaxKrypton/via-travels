@@ -8,4 +8,4 @@ const multer_1 = __importDefault(require("multer"));
 // Multer Storage
 const storage = multer_1.default.memoryStorage();
 // Initialize multer with the storage configuration
-exports.upload = (0, multer_1.default)({ storage });
+exports.upload = (0, multer_1.default)({ storage, limits: { fileSize: 150 * 1024 * 1024 } });

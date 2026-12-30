@@ -25,7 +25,7 @@ const RoomComponent = ({roomInfo}) => {
                   {item?.roomType}
                 </Text>
                 <Text style={styles.price}>
-                  {item?.roomFee ? formatPrice(item.roomFee, item.currency || 'RWF') : 'Ask the hotel'}
+                  {item?.roomFee ? formatPrice(item.roomFee, item.currency || 'RWF') : 'Price not set'}
                 </Text>
               </View>
 

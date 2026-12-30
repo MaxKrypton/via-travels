@@ -67,27 +67,36 @@ class PriceModifierOperations {
             }
         });
     }
-    getHotDeals(req) {
+    // Discounts guests can book right now, best first, one per hotel
+    getHotDeals(_req) {
         return __awaiter(this, void 0, void 0, function* () {
             try {
-                const [hotelDiscounts] = yield database_1.database
+                const now = new Date();
+                const rows = yield database_1.database
                     .select({
                     hotelId: schema_1.hotels.id,
                     hotelName: schema_1.hotels.name,
-                    hotelAddress: (0, drizzle_orm_1.sql) `concat(${schema_1.hotels.street_address}, ', ', ${schema_1.hotels.city}, ', ', ${schema_1.hotels.state}, ', ', ${schema_1.hotels.country})`,
+                    city: schema_1.hotels.city,
+                    roomType: schema_1.room.type,
                     discountPercentage: schema_1.priceModifiers.percentage,
                     discountStartDate: schema_1.priceModifiers.start_date,
                     discountEndDate: schema_1.priceModifiers.end_date,
-                    shortDescription: schema_1.hotels.short_description,
-                    longDescription: schema_1.hotels.long_description,
+                    roomFee: schema_1.roomPricing.roomFee,
+                    currency: schema_1.roomPricing.currency,
+                    image: (0, drizzle_orm_1.sql) `(SELECT ${schema_1.hotelMedia.url} FROM ${schema_1.hotelMedia} WHERE ${schema_1.hotelMedia.hotel_id} = ${schema_1.hotels.id} AND ${schema_1.hotelMedia.media_type} = 'photo' LIMIT 1)`,
                 })
-                    .from(schema_1.hotels)
-                    .innerJoin(schema_1.room, (0, drizzle_orm_1.eq)(schema_1.room.hotel_id, schema_1.hotels.id))
-                    .innerJoin(schema_1.priceModifiers, (0, drizzle_orm_1.eq)(schema_1.priceModifiers.roomTypeId, schema_1.room.id))
-                    .where((0, drizzle_orm_1.and)((0, drizzle_orm_1.gte)(schema_1.priceModifiers.end_date, new Date())))
+                    .from(schema_1.priceModifiers)
+                    .innerJoin(schema_1.room, (0, drizzle_orm_1.eq)(schema_1.priceModifiers.roomTypeId, schema_1.room.id))
+                    .innerJoin(schema_1.roomPricing, (0, drizzle_orm_1.eq)(schema_1.roomPricing.roomTypeId, schema_1.room.id))
+                    .innerJoin(schema_1.hotels, (0, drizzle_orm_1.eq)(schema_1.room.hotel_id, schema_1.hotels.id))
+                    .where((0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(schema_1.hotels.status, 'active'), (0, drizzle_orm_1.gt)(schema_1.priceModifiers.percentage, '0'), (0, drizzle_orm_1.lte)(schema_1.priceModifiers.start_date, now), (0, drizzle_orm_1.gte)(schema_1.priceModifiers.end_date, now)))
                     .orderBy((0, drizzle_orm_1.desc)(schema_1.priceModifiers.percentage));
+                const seen = new Set();
+                const deals = rows
+                    .filter((row) => !seen.has(row.hotelId) && seen.add(row.hotelId))
+                    .map((row) => (Object.assign(Object.assign({}, row), { dealPrice: (Number(row.roomFee) * (1 - Number(row.discountPercentage) / 100)).toFixed(2) })));
                 return {
-                    data: hotelDiscounts,
+                    data: deals,
                     message: "Price modifiers fetched successfully",
                     status: helpers_1.HttpStatusCodes.OK
                 };

@@ -6,11 +6,13 @@ const express_1 = require("express");
 const Content_videos_1 = require("../services/Content.videos");
 const multer_1 = require("../utils/config/multer");
 const authMiddleware_1 = require("../middleware/authMiddleware");
+const hotelAuthMiddleware_1 = require("../middleware/hotelAuthMiddleware");
 const videostreaming_1 = require("../repository/videostreaming");
+const schema_1 = require("../utils/config/schema");
 const RolesAndPermissions_1 = require("../middleware/RolesAndPermissions");
 exports.VideoRoute = (0, express_1.Router)();
 // Get all videos
-exports.VideoRoute.get('/all', (req, res) => {
+exports.VideoRoute.get('/all', authMiddleware_1.optionalAuth, (req, res) => {
     return Content_videos_1.videoService.getAllVideos(req, res);
 });
 // Get videos by hotel ID
@@ -26,18 +28,18 @@ exports.VideoRoute.get('/stream/:videoUrl', (req, res) => {
     return videostreaming_1.videoStreamingController.streamFromS3Url(req, res);
 });
 // Upload new video
-exports.VideoRoute.post('/upload/:hotelId', multer_1.upload.fields([
+exports.VideoRoute.post('/upload/:hotelId', hotelAuthMiddleware_1.hotelAuthMiddleware, RolesAndPermissions_1.rolesAndPermissions.hotelManagerOrAdminPermitted, RolesAndPermissions_1.rolesAndPermissions.scopedToHotel, multer_1.upload.fields([
     { name: 'video', maxCount: 1 },
     { name: 'thumbnail', maxCount: 1 }
-]), authMiddleware_1.authMiddleware, RolesAndPermissions_1.rolesAndPermissions.customerNotPermitted, (req, res) => {
+]), (req, res) => {
     return Content_videos_1.videoService.uploadVideo(req, res);
 });
 // Update video details
-exports.VideoRoute.patch('/update/:videoId', authMiddleware_1.authMiddleware, RolesAndPermissions_1.rolesAndPermissions.customerNotPermitted, (req, res) => {
+exports.VideoRoute.patch('/update/:videoId', hotelAuthMiddleware_1.hotelAuthMiddleware, RolesAndPermissions_1.rolesAndPermissions.hotelManagerOrAdminPermitted, RolesAndPermissions_1.rolesAndPermissions.scopedToRecord('videoId', schema_1.videos), (req, res) => {
     return Content_videos_1.videoService.updateVideo(req, res);
 });
 // Delete video
-exports.VideoRoute.delete('/delete/:videoId', authMiddleware_1.authMiddleware, RolesAndPermissions_1.rolesAndPermissions.customerNotPermitted, (req, res) => {
+exports.VideoRoute.delete('/delete/:videoId', hotelAuthMiddleware_1.hotelAuthMiddleware, RolesAndPermissions_1.rolesAndPermissions.hotelManagerOrAdminPermitted, RolesAndPermissions_1.rolesAndPermissions.scopedToRecord('videoId', schema_1.videos), (req, res) => {
     return Content_videos_1.videoService.deleteVideo(req, res);
 });
 // Increment view count

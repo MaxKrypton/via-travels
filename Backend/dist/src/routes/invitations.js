@@ -11,6 +11,7 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.InvitationRoutes = void 0;
 const express_1 = require("express");
+const RolesAndPermissions_1 = require("../middleware/RolesAndPermissions");
 const invitations_1 = require("../repository/invitations");
 exports.InvitationRoutes = (0, express_1.Router)();
 exports.InvitationRoutes.post('/', (req, res) => __awaiter(void 0, void 0, void 0, function* () {
@@ -34,6 +35,10 @@ exports.InvitationRoutes.post('/', (req, res) => __awaiter(void 0, void 0, void 
             return res.status(401).json({
                 error: 'Authentication required. Inviter details must be available in request.'
             });
+        }
+        // A manager can only add managers to a hotel they run themselves.
+        if (invitationData.inviteeRole === 'hotel-manager' && !(yield (0, RolesAndPermissions_1.managesHotel)(req, String(invitationData.hotelId)))) {
+            return res.status(403).json({ error: 'You can only invite managers to your own property' });
         }
         const result = yield invitations_1.viaInvitation.generateInvitationEmail(req, invitationData);
         if (result.success) {

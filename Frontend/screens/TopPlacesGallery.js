@@ -8,14 +8,12 @@ import {
   TouchableOpacity,
   Button,
 } from "react-native";
-import React, { useRef, useState, useContext } from "react";
+import React, { useRef, useState } from "react";
 import { useNavigation } from "@react-navigation/native";
-import AuthContext from "../context/AuthContext";
 import { useCurrency } from "../context/CurrencyContext";
 
 const Gallery = ({route}) => {
   const {hotels} = route.params
-  const {setCurrentID} = useContext(AuthContext)
   const { formatPrice } = useCurrency();
   const { width, height } = useWindowDimensions();
   const IMG_SIZE = 350;
@@ -132,8 +130,7 @@ const Gallery = ({route}) => {
                 >
                   <Button title="Details" color="white" 
                   onPress={() =>{ 
-                    navigation.navigate("Hotel Profile")
-                    setCurrentID(item.id)
+                    navigation.navigate("Hotel Profile", { hotelId: item.id })
                     }}/>
                 </View>
               </View>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useCallback, useState, useEffect } from "react";
 import AuthContext from "./AuthContext";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as SecureStore from "expo-secure-store";
@@ -116,7 +116,9 @@ const UserContexProvider = ({ children }) => {
 
   // Hotel data functions
 
-  const saveHotelData = async (data) => {
+  // useCallback keeps this the same function between renders. Without it, Home saw a "new"
+  // function after every save, fetched again, saved again, and never stopped.
+  const saveHotelData = useCallback(async (data) => {
     try {
       setHotelData(data);
       // SecureStore is for small secrets (2 KB at most); the public hotel list goes here.
@@ -124,7 +126,7 @@ const UserContexProvider = ({ children }) => {
     } catch (error) {
       console.error("❌ Error saving hotel data:", error);
     }
-  };
+  }, []);
 
 
   const value = {

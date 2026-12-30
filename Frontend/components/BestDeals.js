@@ -1,14 +1,12 @@
 import { FlatList, StyleSheet, Text, View } from "react-native";
-import React, { useContext, useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useNavigation } from "@react-navigation/native";
 import DealCard from "./BestDealPlaces";
-import AuthContext from "../context/AuthContext";
 import apiService from "../services/api";
 
 // Discounts that hotels are running today. Shows nothing when there are none.
 const BestDeals = ({ refreshKey }) => {
   const navigation = useNavigation();
-  const { setCurrentID } = useContext(AuthContext);
   const [deals, setDeals] = useState([]);
 
   useEffect(() => {
@@ -25,8 +23,7 @@ const BestDeals = ({ refreshKey }) => {
   }, [refreshKey]);
 
   const openHotel = (hotelId) => {
-    setCurrentID(hotelId);
-    navigation.navigate("Hotel Profile");
+    navigation.navigate("Hotel Profile", { hotelId });
   };
 
   if (deals.length === 0) return null;
