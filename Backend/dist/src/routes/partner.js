@@ -8,6 +8,17 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
         step((generator = generator.apply(thisArg, _arguments || [])).next());
     });
 };
+var __rest = (this && this.__rest) || function (s, e) {
+    var t = {};
+    for (var p in s) if (Object.prototype.hasOwnProperty.call(s, p) && e.indexOf(p) < 0)
+        t[p] = s[p];
+    if (s != null && typeof Object.getOwnPropertySymbols === "function")
+        for (var i = 0, p = Object.getOwnPropertySymbols(s); i < p.length; i++) {
+            if (e.indexOf(p[i]) < 0 && Object.prototype.propertyIsEnumerable.call(s, p[i]))
+                t[p[i]] = s[p[i]];
+        }
+    return t;
+};
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
@@ -89,6 +100,18 @@ exports.PartnerRoutes.post('/support', partnerAuth_1.partnerOnly, (0, rateLimit_
     return res.json({ message: 'Sent. We will get back to you.' });
 })));
 exports.PartnerRoutes.get('/hotels/:hotelId/summary', hotelAuthMiddleware_1.hotelAuthMiddleware, RolesAndPermissions_1.rolesAndPermissions.hotelManagerOrAdminPermitted, RolesAndPermissions_1.rolesAndPermissions.scopedToHotel, (0, partnerAuth_1.handle)((req, res) => __awaiter(void 0, void 0, void 0, function* () { return res.json({ data: yield (0, HotelReports_1.getHotelSummary)(req.params.hotelId, toDays(req.query.days)) }); })));
+const PHOTO_CATEGORIES = schema_1.hotelMedia.media_category.enumValues;
+exports.PartnerRoutes.patch('/media/:mediaId', hotelAuthMiddleware_1.hotelAuthMiddleware, RolesAndPermissions_1.rolesAndPermissions.hotelManagerOrAdminPermitted, RolesAndPermissions_1.rolesAndPermissions.scopedToRecord('mediaId', schema_1.hotelMedia), (0, partnerAuth_1.handle)((req, res) => __awaiter(void 0, void 0, void 0, function* () {
+    var _a;
+    const category = (_a = req.body) === null || _a === void 0 ? void 0 : _a.category;
+    if (!PHOTO_CATEGORIES.includes(category))
+        return res.status(400).json({ message: 'Unknown category' });
+    yield database_1.database
+        .update(schema_1.hotelMedia)
+        .set({ media_category: category, updated_at: new Date() })
+        .where((0, drizzle_orm_1.eq)(schema_1.hotelMedia.id, req.params.mediaId));
+    return res.json({ message: 'Saved' });
+})));
 const sendPlace = (req, res) => __awaiter(void 0, void 0, void 0, function* () {
     const place = yield Places_1.placeRepository.get(req.params.placeId);
     if (!place)
@@ -136,12 +159,67 @@ exports.PartnerRoutes.delete('/places/:placeId/photos', partnerAuth_1.placeOrTea
 exports.TeamRoutes = (0, express_1.Router)();
 exports.TeamRoutes.use(authMiddleware_1.authMiddleware, RolesAndPermissions_1.rolesAndPermissions.viaAdminOnly);
 exports.TeamRoutes.get('/overview', (0, partnerAuth_1.handle)((req, res) => __awaiter(void 0, void 0, void 0, function* () { return res.json({ data: yield (0, HotelReports_1.getTeamOverview)(toDays(req.query.days)) }); })));
+// Every picture and video in the app, newest first, with who it belongs to.
+exports.TeamRoutes.get('/media', (0, partnerAuth_1.handle)((_req, res) => __awaiter(void 0, void 0, void 0, function* () {
+    const [photos, clips, posts, places] = yield Promise.all([
+        database_1.database
+            .select({
+            id: schema_1.hotelMedia.id, url: schema_1.hotelMedia.url, type: schema_1.hotelMedia.media_type, category: schema_1.hotelMedia.media_category,
+            createdAt: schema_1.hotelMedia.created_at, ownerId: schema_1.hotels.id, owner: schema_1.hotels.name,
+        })
+            .from(schema_1.hotelMedia)
+            .innerJoin(schema_1.hotels, (0, drizzle_orm_1.eq)(schema_1.hotelMedia.hotel_id, schema_1.hotels.id)),
+        database_1.database
+            .select({
+            id: schema_1.videos.id, url: schema_1.videos.video_url, cover: schema_1.videos.thumbnail_url, title: schema_1.videos.title, views: schema_1.videos.view_count,
+            createdAt: schema_1.videos.created_at, ownerId: schema_1.hotels.id, owner: schema_1.hotels.name,
+        })
+            .from(schema_1.videos)
+            .innerJoin(schema_1.hotels, (0, drizzle_orm_1.eq)(schema_1.videos.hotel_id, schema_1.hotels.id)),
+        database_1.database
+            .select({
+            id: schema_1.hotelPosts.id, url: schema_1.hotelPosts.url, title: schema_1.hotelPosts.caption, text: schema_1.hotelPosts.postDescription,
+            createdAt: schema_1.hotelPosts.created_at, ownerId: schema_1.hotels.id, owner: schema_1.hotels.name,
+        })
+            .from(schema_1.hotelPosts)
+            .innerJoin(schema_1.hotels, (0, drizzle_orm_1.eq)(schema_1.hotelPosts.hotel_id, schema_1.hotels.id)),
+        database_1.database
+            .select({ photos: schema_1.placeDetails.photos, createdAt: schema_1.placeDetails.updated_at, ownerId: schema_1.tourismEntries.id, owner: schema_1.tourismEntries.name })
+            .from(schema_1.placeDetails)
+            .innerJoin(schema_1.tourismEntries, (0, drizzle_orm_1.eq)(schema_1.placeDetails.entry_id, schema_1.tourismEntries.id)),
+    ]);
+    const items = [
+        ...photos.map((item) => (Object.assign(Object.assign({}, item), { kind: 'photo', ownerKind: 'hotel' }))),
+        ...clips.map((item) => (Object.assign(Object.assign({}, item), { type: 'video', kind: 'video', ownerKind: 'hotel' }))),
+        ...posts.map((item) => (Object.assign(Object.assign({}, item), { type: 'photo', kind: 'post', ownerKind: 'hotel' }))),
+        ...places.flatMap((_a) => {
+            var { photos: urls } = _a, item = __rest(_a, ["photos"]);
+            return (urls !== null && urls !== void 0 ? urls : []).map((url) => (Object.assign(Object.assign({}, item), { id: url, url, type: 'photo', kind: 'place', ownerKind: 'place' })));
+        }),
+    ];
+    return res.json({ data: items.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()) });
+})));
+exports.TeamRoutes.get('/reviews', (0, partnerAuth_1.handle)((_req, res) => __awaiter(void 0, void 0, void 0, function* () {
+    const rows = yield database_1.database
+        .select({
+        reviewId: schema_1.reviews.id, rating: schema_1.reviews.rating, reviewText: schema_1.reviews.review_text, mediaUrl: schema_1.reviews.mediaUrl,
+        createdAt: schema_1.reviews.created_at, username: schema_1.userTable.username, hotelId: schema_1.hotels.id, hotel: schema_1.hotels.name,
+    })
+        .from(schema_1.reviews)
+        .innerJoin(schema_1.hotels, (0, drizzle_orm_1.eq)(schema_1.reviews.hotel_id, schema_1.hotels.id))
+        .innerJoin(schema_1.userTable, (0, drizzle_orm_1.eq)(schema_1.reviews.user_id, schema_1.userTable.id))
+        .orderBy((0, drizzle_orm_1.desc)(schema_1.reviews.created_at));
+    return res.json({ data: rows });
+})));
 exports.TeamRoutes.get('/bookings', (0, partnerAuth_1.handle)((_req, res) => __awaiter(void 0, void 0, void 0, function* () { return res.json({ data: yield (0, HotelReports_1.getAllBookings)(500) }); })));
 const teamHotel = {
     id: schema_1.hotels.id,
     name: schema_1.hotels.name,
     type: schema_1.hotels.property_type,
     city: schema_1.hotels.city,
+    shortDescription: schema_1.hotels.short_description,
+    stars: schema_1.hotels.star_rating,
+    createdAt: schema_1.hotels.created_at,
     status: schema_1.hotels.status,
     phone: schema_1.hotels.business_mobile,
     email: schema_1.hotels.business_email,
@@ -149,7 +227,12 @@ const teamHotel = {
     commissionRate: schema_1.hotels.commission_rate,
     hasPassword: (0, drizzle_orm_1.sql) `${schema_1.hotels.access_password} IS NOT NULL`,
     hasPayout: (0, drizzle_orm_1.sql) `COALESCE(${schema_1.hotels.subaccount_id}, '') <> ''`,
-    roomTypes: (0, drizzle_orm_1.sql) `(SELECT COUNT(*)::int FROM ${schema_1.room} WHERE ${schema_1.room.hotel_id} = ${schema_1.hotels.id})`,
+    // Written out in full: Drizzle drops the table names here, and "hotel_id = id" would compare a row with itself.
+    roomTypes: (0, drizzle_orm_1.sql) `(SELECT COUNT(*)::int FROM room WHERE room.hotel_id = hotels.id)`,
+    photoCount: (0, drizzle_orm_1.sql) `(SELECT COUNT(*)::int FROM hotel_media WHERE hotel_media.hotel_id = hotels.id)`,
+    videoCount: (0, drizzle_orm_1.sql) `(SELECT COUNT(*)::int FROM videos WHERE videos.hotel_id = hotels.id)`,
+    cover: (0, drizzle_orm_1.sql) `(SELECT media_url FROM hotel_media WHERE hotel_media.hotel_id = hotels.id
+    AND media_type = 'photo' ORDER BY created_at LIMIT 1)`,
 };
 const withCode = (row) => (Object.assign(Object.assign({}, row), { code: (0, partnerAccess_1.partnerCode)(row.id) }));
 exports.TeamRoutes.get('/hotels', (0, partnerAuth_1.handle)((_req, res) => __awaiter(void 0, void 0, void 0, function* () {
@@ -157,10 +240,14 @@ exports.TeamRoutes.get('/hotels', (0, partnerAuth_1.handle)((_req, res) => __awa
     return res.json({ data: rows.map(withCode) });
 })));
 exports.TeamRoutes.get('/hotels/:hotelId', (0, partnerAuth_1.handle)((req, res) => __awaiter(void 0, void 0, void 0, function* () {
+    var _a;
     const [row] = yield database_1.database.select(teamHotel).from(schema_1.hotels).where((0, drizzle_orm_1.eq)(schema_1.hotels.id, req.params.hotelId)).limit(1);
     if (!row)
         return res.status(404).json({ message: 'Hotel not found' });
-    return res.json({ data: withCode(row) });
+    // Everything the team can edit. Never the password, and the account number only as its last digits.
+    const [full] = yield database_1.database.select().from(schema_1.hotels).where((0, drizzle_orm_1.eq)(schema_1.hotels.id, req.params.hotelId)).limit(1);
+    const { access_password, account_number, account_bank, subaccount_id } = full, profile = __rest(full, ["access_password", "account_number", "account_bank", "subaccount_id"]);
+    return res.json({ data: Object.assign(Object.assign({}, withCode(row)), { bankName: full.bank_name, accountEnding: (_a = account_number === null || account_number === void 0 ? void 0 : account_number.slice(-3)) !== null && _a !== void 0 ? _a : null, profile }) });
 })));
 // A hotel starts hidden, without a bank account or a manager, so it can be prepared first.
 exports.TeamRoutes.post('/hotels', (0, partnerAuth_1.handle)((req, res) => __awaiter(void 0, void 0, void 0, function* () {

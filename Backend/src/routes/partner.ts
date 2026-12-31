@@ -2,7 +2,7 @@
 // /partner is for hotels and places about themselves, /team is for Via staff.
 import { NextFunction, Request, Response, Router } from 'express';
 import bcrypt from 'bcrypt';
-import { asc, eq, sql } from 'drizzle-orm';
+import { asc, desc, eq, sql } from 'drizzle-orm';
 import { authMiddleware } from '../middleware/authMiddleware';
 import contentAwareImageMiddleware from '../middleware/contentAwareImageMiddleware';
 import { hotelAuthMiddleware } from '../middleware/hotelAuthMiddleware';
@@ -19,7 +19,7 @@ import {
 } from '../services/partnerAccess';
 import { database } from '../utils/config/database';
 import { upload } from '../utils/config/multer';
-import { hotels, placeDetails, room, tourismEntries } from '../utils/config/schema';
+import { hotelMedia, hotelPosts, hotels, placeDetails, reviews, room, tourismEntries, userTable, videos } from '../utils/config/schema';
 
 const flw = new (require('flutterwave-node-v3'))(process.env.FLW_PUBLIC_KEY, process.env.FLW_SECRET_KEY);
 
@@ -101,6 +101,24 @@ PartnerRoutes.get(
   handle(async (req, res) => res.json({ data: await getHotelSummary(req.params.hotelId, toDays(req.query.days)) })),
 );
 
+const PHOTO_CATEGORIES = hotelMedia.media_category.enumValues;
+
+PartnerRoutes.patch(
+  '/media/:mediaId',
+  hotelAuthMiddleware,
+  rolesAndPermissions.hotelManagerOrAdminPermitted,
+  rolesAndPermissions.scopedToRecord('mediaId', hotelMedia),
+  handle(async (req, res) => {
+    const category = req.body?.category;
+    if (!PHOTO_CATEGORIES.includes(category)) return res.status(400).json({ message: 'Unknown category' });
+    await database
+      .update(hotelMedia)
+      .set({ media_category: category, updated_at: new Date() })
+      .where(eq(hotelMedia.id, req.params.mediaId));
+    return res.json({ message: 'Saved' });
+  }),
+);
+
 const sendPlace = async (req: Request, res: Response) => {
   const place = await placeRepository.get(req.params.placeId);
   if (!place) return res.status(404).json({ message: 'Place not found' });
@@ -165,6 +183,59 @@ TeamRoutes.use(authMiddleware, rolesAndPermissions.viaAdminOnly);
 
 TeamRoutes.get('/overview', handle(async (req, res) => res.json({ data: await getTeamOverview(toDays(req.query.days)) })));
 
+// Every picture and video in the app, newest first, with who it belongs to.
+TeamRoutes.get('/media', handle(async (_req, res) => {
+  const [photos, clips, posts, places] = await Promise.all([
+    database
+      .select({
+        id: hotelMedia.id, url: hotelMedia.url, type: hotelMedia.media_type, category: hotelMedia.media_category,
+        createdAt: hotelMedia.created_at, ownerId: hotels.id, owner: hotels.name,
+      })
+      .from(hotelMedia)
+      .innerJoin(hotels, eq(hotelMedia.hotel_id, hotels.id)),
+    database
+      .select({
+        id: videos.id, url: videos.video_url, cover: videos.thumbnail_url, title: videos.title, views: videos.view_count,
+        createdAt: videos.created_at, ownerId: hotels.id, owner: hotels.name,
+      })
+      .from(videos)
+      .innerJoin(hotels, eq(videos.hotel_id, hotels.id)),
+    database
+      .select({
+        id: hotelPosts.id, url: hotelPosts.url, title: hotelPosts.caption, text: hotelPosts.postDescription,
+        createdAt: hotelPosts.created_at, ownerId: hotels.id, owner: hotels.name,
+      })
+      .from(hotelPosts)
+      .innerJoin(hotels, eq(hotelPosts.hotel_id, hotels.id)),
+    database
+      .select({ photos: placeDetails.photos, createdAt: placeDetails.updated_at, ownerId: tourismEntries.id, owner: tourismEntries.name })
+      .from(placeDetails)
+      .innerJoin(tourismEntries, eq(placeDetails.entry_id, tourismEntries.id)),
+  ]);
+  const items = [
+    ...photos.map((item) => ({ ...item, kind: 'photo', ownerKind: 'hotel' })),
+    ...clips.map((item) => ({ ...item, type: 'video', kind: 'video', ownerKind: 'hotel' })),
+    ...posts.map((item) => ({ ...item, type: 'photo', kind: 'post', ownerKind: 'hotel' })),
+    ...places.flatMap(({ photos: urls, ...item }) =>
+      (urls ?? []).map((url) => ({ ...item, id: url, url, type: 'photo', kind: 'place', ownerKind: 'place' })),
+    ),
+  ];
+  return res.json({ data: items.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()) });
+}));
+
+TeamRoutes.get('/reviews', handle(async (_req, res) => {
+  const rows = await database
+    .select({
+      reviewId: reviews.id, rating: reviews.rating, reviewText: reviews.review_text, mediaUrl: reviews.mediaUrl,
+      createdAt: reviews.created_at, username: userTable.username, hotelId: hotels.id, hotel: hotels.name,
+    })
+    .from(reviews)
+    .innerJoin(hotels, eq(reviews.hotel_id, hotels.id))
+    .innerJoin(userTable, eq(reviews.user_id, userTable.id))
+    .orderBy(desc(reviews.created_at));
+  return res.json({ data: rows });
+}));
+
 TeamRoutes.get('/bookings', handle(async (_req, res) => res.json({ data: await getAllBookings(500) })));
 
 const teamHotel = {
@@ -172,6 +243,9 @@ const teamHotel = {
   name: hotels.name,
   type: hotels.property_type,
   city: hotels.city,
+  shortDescription: hotels.short_description,
+  stars: hotels.star_rating,
+  createdAt: hotels.created_at,
   status: hotels.status,
   phone: hotels.business_mobile,
   email: hotels.business_email,
@@ -179,7 +253,12 @@ const teamHotel = {
   commissionRate: hotels.commission_rate,
   hasPassword: sql<boolean>`${hotels.access_password} IS NOT NULL`,
   hasPayout: sql<boolean>`COALESCE(${hotels.subaccount_id}, '') <> ''`,
-  roomTypes: sql<number>`(SELECT COUNT(*)::int FROM ${room} WHERE ${room.hotel_id} = ${hotels.id})`,
+  // Written out in full: Drizzle drops the table names here, and "hotel_id = id" would compare a row with itself.
+  roomTypes: sql<number>`(SELECT COUNT(*)::int FROM room WHERE room.hotel_id = hotels.id)`,
+  photoCount: sql<number>`(SELECT COUNT(*)::int FROM hotel_media WHERE hotel_media.hotel_id = hotels.id)`,
+  videoCount: sql<number>`(SELECT COUNT(*)::int FROM videos WHERE videos.hotel_id = hotels.id)`,
+  cover: sql<string | null>`(SELECT media_url FROM hotel_media WHERE hotel_media.hotel_id = hotels.id
+    AND media_type = 'photo' ORDER BY created_at LIMIT 1)`,
 };
 const withCode = <T extends { id: string }>(row: T) => ({ ...row, code: partnerCode(row.id) });
 
@@ -191,7 +270,10 @@ TeamRoutes.get('/hotels', handle(async (_req, res) => {
 TeamRoutes.get('/hotels/:hotelId', handle(async (req, res) => {
   const [row] = await database.select(teamHotel).from(hotels).where(eq(hotels.id, req.params.hotelId)).limit(1);
   if (!row) return res.status(404).json({ message: 'Hotel not found' });
-  return res.json({ data: withCode(row) });
+  // Everything the team can edit. Never the password, and the account number only as its last digits.
+  const [full] = await database.select().from(hotels).where(eq(hotels.id, req.params.hotelId)).limit(1);
+  const { access_password, account_number, account_bank, subaccount_id, ...profile } = full;
+  return res.json({ data: { ...withCode(row), bankName: full.bank_name, accountEnding: account_number?.slice(-3) ?? null, profile } });
 }));
 
 // A hotel starts hidden, without a bank account or a manager, so it can be prepared first.
