@@ -29,6 +29,7 @@ const payment_routes_1 = require("./src/routes/payment.routes");
 const bookings_1 = require("./src/routes/bookings");
 const hotelAuth_1 = __importDefault(require("./src/routes/hotelAuth"));
 const Tourism_1 = require("./src/routes/Tourism");
+const partner_1 = require("./src/routes/partner");
 const rateLimit_1 = require("./src/middleware/rateLimit");
 const bookingMaintenance_1 = require("./src/jobs/bookingMaintenance");
 (0, dotenv_1.config)();
@@ -111,6 +112,9 @@ app.use('/api/v1/payment', payment_routes_1.PaymentRoutes);
 // User bookings routes
 app.use('/api/v1/my-bookings', bookings_1.bookingRoutes);
 app.use('/api/v1/tourism', Tourism_1.TourismRoutes);
+// Dashboard
+app.use('/api/v1/partner', partner_1.PartnerRoutes);
+app.use('/api/v1/team', partner_1.TeamRoutes);
 // Unknown route — JSON, so mobile clients get a parseable body.
 app.use((req, res) => {
     res.status(404).json({ status: 'error', message: `No route for ${req.method} ${req.path}` });

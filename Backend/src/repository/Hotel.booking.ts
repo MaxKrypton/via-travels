@@ -30,6 +30,7 @@ import {
   room,
 } from '../utils/config/schema';
 import { InventoryError, availabilityRepository } from './availability';
+import { addGuestsAndEarnings } from './HotelReports';
 import {
   PricingError,
   Quote,
@@ -581,7 +582,7 @@ class BookingRepository {
         .where(eq(bookings.hotel_id, hotelId))
         .orderBy(desc(bookings.created_at));
 
-      return { data: await this.attachItems(rows), message: 'Hotel bookings retrieved', status: HttpStatusCodes.OK };
+      return { data: await addGuestsAndEarnings(await this.attachItems(rows)), message: 'Hotel bookings retrieved', status: HttpStatusCodes.OK };
     } catch (error) {
       return this.toErrorResponse(error, 'Could not load hotel bookings');
     }

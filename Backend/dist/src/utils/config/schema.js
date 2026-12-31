@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.itineraries = exports.tourismEntries = exports.tourismCategories = exports.notifications = exports.wishlists = exports.videoSaves = exports.videoLikes = exports.videos = exports.reviews = exports.fxRates = exports.commissionLedger = exports.paymentEvents = exports.roomDateInventory = exports.bookingItems = exports.bookingRoomTypes = exports.bookings = exports.priceModifiers = exports.roomAvailability = exports.roomPricing = exports.room = exports.hotelPosts = exports.hotelMedia = exports.hotelManagement = exports.hotels = exports.otpTable = exports.userProfiles = exports.userRolesTable = exports.userTable = exports.bookingItemType = exports.bookingStatus = exports.paymentStatus = exports.mediaTypeCategories = exports.mediaType = exports.Roles = exports.paymentOptions = exports.hotelStatus = void 0;
+exports.itineraries = exports.placeStats = exports.placeDetails = exports.tourismEntries = exports.tourismCategories = exports.notifications = exports.wishlists = exports.videoSaves = exports.videoLikes = exports.videos = exports.reviews = exports.fxRates = exports.commissionLedger = exports.paymentEvents = exports.roomDateInventory = exports.bookingItems = exports.bookingRoomTypes = exports.bookings = exports.priceModifiers = exports.roomAvailability = exports.roomPricing = exports.room = exports.hotelPosts = exports.hotelMedia = exports.hotelManagement = exports.hotels = exports.otpTable = exports.userProfiles = exports.userRolesTable = exports.userTable = exports.bookingItemType = exports.bookingStatus = exports.paymentStatus = exports.mediaTypeCategories = exports.mediaType = exports.Roles = exports.paymentOptions = exports.hotelStatus = void 0;
 const pg_core_1 = require("drizzle-orm/pg-core");
 // Enums
 exports.hotelStatus = (0, pg_core_1.pgEnum)("hotel_status", ["active", "inactive"]);
@@ -476,6 +476,23 @@ exports.tourismEntries = (0, pg_core_1.pgTable)('tourism_entries', {
     created_at: (0, pg_core_1.timestamp)('created_at').defaultNow().notNull(),
     updated_at: (0, pg_core_1.timestamp)('updated_at').defaultNow().notNull()
 });
+/** What a cafe, restaurant or activity adds about itself. One row per place, made when first needed. */
+exports.placeDetails = (0, pg_core_1.pgTable)('place_details', {
+    entry_id: (0, pg_core_1.uuid)('entry_id').primaryKey().references(() => exports.tourismEntries.id, { onDelete: 'cascade' }),
+    hours: (0, pg_core_1.jsonb)('hours').$type(),
+    menu: (0, pg_core_1.jsonb)('menu').$type(),
+    photos: (0, pg_core_1.text)('photos').array(),
+    instagram: (0, pg_core_1.varchar)('instagram', { length: 60 }),
+    access_password: (0, pg_core_1.text)('access_password'), // Hashed. Never send it out.
+    updated_at: (0, pg_core_1.timestamp)('updated_at').defaultNow().notNull(),
+});
+/** How often guests looked at a place, per day. Holds no information about the guests. */
+exports.placeStats = (0, pg_core_1.pgTable)('place_stats', {
+    entry_id: (0, pg_core_1.uuid)('entry_id').references(() => exports.tourismEntries.id, { onDelete: 'cascade' }).notNull(),
+    day: (0, pg_core_1.date)('day').notNull(),
+    kind: (0, pg_core_1.varchar)('kind', { length: 20 }).notNull(),
+    count: (0, pg_core_1.integer)('count').default(0).notNull(),
+}, (table) => [(0, pg_core_1.primaryKey)({ columns: [table.entry_id, table.day, table.kind] })]);
 exports.itineraries = (0, pg_core_1.pgTable)('itineraries', {
     id: (0, pg_core_1.uuid)('id').defaultRandom().primaryKey(),
     userId: (0, pg_core_1.uuid)('user_id').references(() => exports.userTable.id, { onDelete: 'cascade' }).notNull(),

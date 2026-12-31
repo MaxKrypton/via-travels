@@ -533,6 +533,25 @@ export const tourismEntries = pgTable('tourism_entries', {
   updated_at: timestamp('updated_at').defaultNow().notNull()
 });
 
+/** What a cafe, restaurant or activity adds about itself. One row per place, made when first needed. */
+export const placeDetails = pgTable('place_details', {
+  entry_id: uuid('entry_id').primaryKey().references(() => tourismEntries.id, { onDelete: 'cascade' }),
+  hours: jsonb('hours').$type<(string | null)[] | null>(),
+  menu: jsonb('menu').$type<{ name: string; priceRwf: number }[]>(),
+  photos: text('photos').array(),
+  instagram: varchar('instagram', { length: 60 }),
+  access_password: text('access_password'), // Hashed. Never send it out.
+  updated_at: timestamp('updated_at').defaultNow().notNull(),
+});
+
+/** How often guests looked at a place, per day. Holds no information about the guests. */
+export const placeStats = pgTable('place_stats', {
+  entry_id: uuid('entry_id').references(() => tourismEntries.id, { onDelete: 'cascade' }).notNull(),
+  day: date('day').notNull(),
+  kind: varchar('kind', { length: 20 }).notNull(),
+  count: integer('count').default(0).notNull(),
+}, (table) => [primaryKey({ columns: [table.entry_id, table.day, table.kind] })]);
+
 export const itineraries = pgTable('itineraries', {
   id: uuid('id').defaultRandom().primaryKey(),
   userId: uuid('user_id').references(() => userTable.id, { onDelete: 'cascade' }).notNull(),

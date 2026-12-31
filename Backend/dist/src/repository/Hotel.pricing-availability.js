@@ -8,6 +8,17 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
         step((generator = generator.apply(thisArg, _arguments || [])).next());
     });
 };
+var __rest = (this && this.__rest) || function (s, e) {
+    var t = {};
+    for (var p in s) if (Object.prototype.hasOwnProperty.call(s, p) && e.indexOf(p) < 0)
+        t[p] = s[p];
+    if (s != null && typeof Object.getOwnPropertySymbols === "function")
+        for (var i = 0, p = Object.getOwnPropertySymbols(s); i < p.length; i++) {
+            if (e.indexOf(p[i]) < 0 && Object.prototype.propertyIsEnumerable.call(s, p[i]))
+                t[p[i]] = s[p[i]];
+        }
+    return t;
+};
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.roomOperationsRepository = void 0;
 const helpers_1 = require("../utils/helpers");
@@ -47,6 +58,34 @@ class RoomOperations {
             }
         });
     }
+    /** One call for the dashboard: sets the room's price whether or not it had one. */
+    saveRoomTypePricing(req) {
+        return __awaiter(this, void 0, void 0, function* () {
+            var _a, _b, _c, _d, _e, _f;
+            const roomTypeId = req.params.roomTypeId;
+            const roomFee = Number((_a = req.body) === null || _a === void 0 ? void 0 : _a.roomFee);
+            const tax = Number((_c = (_b = req.body) === null || _b === void 0 ? void 0 : _b.tax_percentage) !== null && _c !== void 0 ? _c : 0);
+            const currency = String((_e = (_d = req.body) === null || _d === void 0 ? void 0 : _d.currency) !== null && _e !== void 0 ? _e : 'RWF');
+            if (!(roomFee > 0))
+                return { data: null, message: 'Enter a price above zero', status: helpers_1.HttpStatusCodes.BAD_REQUEST };
+            if (!(tax >= 0 && tax <= 100))
+                return { data: null, message: 'Tax must be between 0 and 100 percent', status: helpers_1.HttpStatusCodes.BAD_REQUEST };
+            if (!['RWF', 'USD'].includes(currency))
+                return { data: null, message: 'Prices can be in RWF or USD', status: helpers_1.HttpStatusCodes.BAD_REQUEST };
+            const values = {
+                roomFee: roomFee.toFixed(2),
+                tax_percentage: tax.toFixed(2),
+                currency,
+                child_policy: ((_f = req.body) === null || _f === void 0 ? void 0 : _f.child_policy) || null,
+                updated_at: new Date(),
+            };
+            const updated = yield database_1.database.update(schema_1.roomPricing).set(values).where((0, drizzle_orm_1.eq)(schema_1.roomPricing.roomTypeId, roomTypeId)).returning();
+            const [pricing] = updated.length
+                ? updated
+                : yield database_1.database.insert(schema_1.roomPricing).values(Object.assign({ roomTypeId, serviceFee: '0' }, values)).returning();
+            return { data: pricing, message: 'Price saved', status: helpers_1.HttpStatusCodes.OK };
+        });
+    }
     getRoomTypePricingByroomTypeId(req) {
         return __awaiter(this, void 0, void 0, function* () {
             const roomTypeId = req.params.roomTypeId;
@@ -80,7 +119,8 @@ class RoomOperations {
     updateRoomTypePricing(req) {
         return __awaiter(this, void 0, void 0, function* () {
             const { roomTypeId, pricingId } = req.params;
-            const updateData = req.body;
+            // The caller was checked against this room only, so the body must not move the price to another.
+            const _a = req.body, { id, roomTypeId: _otherRoom, created_at } = _a, updateData = __rest(_a, ["id", "roomTypeId", "created_at"]);
             try {
                 const updatedData = Object.assign(Object.assign({}, updateData), { updated_at: new Date() });
                 const [updatedPricing] = yield database_1.database

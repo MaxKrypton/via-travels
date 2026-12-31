@@ -61,7 +61,17 @@ const FITS_SLOT = {
   night: (place) => has(place, "day-out") && (has(place, "evening") || has(place, "evening-only")),
 };
 
-const isOpenOn = (place, date) => {
+/** Today's hours: "08:00-20:00", null when closed, undefined when the place has not told us. */
+export const getHours = (place, date) => (Array.isArray(place.hours) ? place.hours[date.getDay()] : undefined);
+
+const isOpenAt = (place, date, time) => {
+  const hours = getHours(place, date);
+  if (hours === null) return false;
+  if (hours) {
+    const [open, close] = hours.split("-");
+    // A bar can close after midnight: "17:00-02:00".
+    return time >= open && (time < close || close <= open);
+  }
   const days = tagValue(place, "days");
   return !days || days.split(",").includes(String(date.getDay()));
 };
@@ -86,7 +96,7 @@ export const pickPlace = (places, slot, options, taken = [], rejected = [], rand
   let choices = places.filter(
     (place) =>
       FITS_SLOT[slot.key](place) &&
-      isOpenOn(place, date) &&
+      isOpenAt(place, date, slot.time) &&
       !has(place, "upscale") &&
       !has(place, "car-free-day") &&
       !(has(place, "book-ahead") && isSameDay(date, today)) &&
@@ -151,8 +161,7 @@ export const getCostNote = (stops, formatPrice) => {
 export const getBlurb = (place) => String(place.description || "").split(" Source: ")[0];
 
 export const getDirectionsUrl = (place) => {
-  const where = String(place.location || "").includes("Kigali") ? place.location : `${place.location || ""}, Kigali`;
-  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${place.name}, ${where}, Rwanda`)}`;
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([place.name, place.location, "Rwanda"].filter(Boolean).join(", "))}`;
 };
 
 export const getShareText = (title, slots, stops) =>

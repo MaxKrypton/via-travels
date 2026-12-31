@@ -33,6 +33,7 @@ const schema_1 = require("../utils/config/schema");
 const drizzle_orm_1 = require("drizzle-orm");
 const bcrypt_1 = __importDefault(require("bcrypt"));
 const jsonwebtoken_1 = __importDefault(require("jsonwebtoken"));
+const partnerAccess_1 = require("./partnerAccess");
 class HotelAuthenticationService {
     /**
      * Hotel Login with Hotel ID
@@ -87,6 +88,7 @@ class HotelAuthenticationService {
                     hotel_name: hotelData.name,
                     hotel_email: hotelData.business_email,
                     type: 'hotel',
+                    mark: (0, partnerAccess_1.passwordMark)(hotelData.access_password),
                 }, helpers_2.SECRETS.ACCESS_TOKEN_SECRET, { expiresIn: '7d' });
                 // Set cookie
                 res.cookie("access_token", token, {

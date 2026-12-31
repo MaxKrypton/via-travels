@@ -5,6 +5,7 @@ import { database } from '../utils/config/database';
 import { hotels } from '../utils/config/schema';
 import { eq } from 'drizzle-orm';
 import { authMiddleware } from './authMiddleware';
+import { passwordMark } from '../services/partnerAccess';
 
 // Extend the Express Request type to include a hotel property
 declare global {
@@ -35,6 +36,7 @@ export const hotelAuthMiddleware = async (req: Request, res: Response, next: Nex
         hotel_name: string;
         hotel_email: string | null;
         type: string;
+        mark?: string;
       };
 
       // Admins and hotel managers sign in as people, not as a hotel. Let the normal check
@@ -53,6 +55,10 @@ export const hotelAuthMiddleware = async (req: Request, res: Response, next: Nex
       if (!hotel) {
         console.log('No hotel found for ID:', decoded.hotel_id);
         return res.status(HttpStatusCodes.UNAUTHORIZED).json({ message: 'Invalid hotel token' });
+      }
+      // The password was changed after this session began.
+      if (decoded.mark !== passwordMark(hotel.access_password)) {
+        return res.status(HttpStatusCodes.UNAUTHORIZED).json({ message: 'Please sign in again' });
       }
 
       // Attach hotel info to request

@@ -117,7 +117,8 @@ class PriceModifierOperations {
 
   async updatePriceModifier(req: Request): Promise<DataResponse> {
     const { roomTypeId, discountId } = req.params;
-    const updateData = req.body;
+    // The caller was checked against this room only, so the body must not name another.
+    const { id, roomTypeId: _otherRoom, created_at, ...updateData } = req.body;
 
     try {
       const updatedData: Partial<NewPriceModifier> = {

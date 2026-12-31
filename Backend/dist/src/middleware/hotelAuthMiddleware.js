@@ -19,6 +19,7 @@ const database_1 = require("../utils/config/database");
 const schema_1 = require("../utils/config/schema");
 const drizzle_orm_1 = require("drizzle-orm");
 const authMiddleware_1 = require("./authMiddleware");
+const partnerAccess_1 = require("../services/partnerAccess");
 const hotelAuthMiddleware = (req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
     var _a, _b;
     try {
@@ -44,6 +45,10 @@ const hotelAuthMiddleware = (req, res, next) => __awaiter(void 0, void 0, void 0
             if (!hotel) {
                 console.log('No hotel found for ID:', decoded.hotel_id);
                 return res.status(helpers_1.HttpStatusCodes.UNAUTHORIZED).json({ message: 'Invalid hotel token' });
+            }
+            // The password was changed after this session began.
+            if (decoded.mark !== (0, partnerAccess_1.passwordMark)(hotel.access_password)) {
+                return res.status(helpers_1.HttpStatusCodes.UNAUTHORIZED).json({ message: 'Please sign in again' });
             }
             // Attach hotel info to request
             req.hotel = {

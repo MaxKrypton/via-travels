@@ -33,6 +33,7 @@ const helpers_1 = require("../utils/helpers");
 const database_1 = require("../utils/config/database");
 const schema_1 = require("../utils/config/schema");
 const availability_1 = require("./availability");
+const HotelReports_1 = require("./HotelReports");
 const pricing_1 = require("../services/pricing");
 const FlutterwavePayment_1 = require("./FlutterwavePayment");
 const money_1 = require("../utils/money");
@@ -508,7 +509,7 @@ class BookingRepository {
                     .from(schema_1.bookings)
                     .where((0, drizzle_orm_1.eq)(schema_1.bookings.hotel_id, hotelId))
                     .orderBy((0, drizzle_orm_1.desc)(schema_1.bookings.created_at));
-                return { data: yield this.attachItems(rows), message: 'Hotel bookings retrieved', status: helpers_1.HttpStatusCodes.OK };
+                return { data: yield (0, HotelReports_1.addGuestsAndEarnings)(yield this.attachItems(rows)), message: 'Hotel bookings retrieved', status: helpers_1.HttpStatusCodes.OK };
             }
             catch (error) {
                 return this.toErrorResponse(error, 'Could not load hotel bookings');

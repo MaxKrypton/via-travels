@@ -8,6 +8,17 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
         step((generator = generator.apply(thisArg, _arguments || [])).next());
     });
 };
+var __rest = (this && this.__rest) || function (s, e) {
+    var t = {};
+    for (var p in s) if (Object.prototype.hasOwnProperty.call(s, p) && e.indexOf(p) < 0)
+        t[p] = s[p];
+    if (s != null && typeof Object.getOwnPropertySymbols === "function")
+        for (var i = 0, p = Object.getOwnPropertySymbols(s); i < p.length; i++) {
+            if (e.indexOf(p[i]) < 0 && Object.prototype.propertyIsEnumerable.call(s, p[i]))
+                t[p[i]] = s[p[i]];
+        }
+    return t;
+};
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.priceModifierOperation = void 0;
 const helpers_1 = require("../utils/helpers");
@@ -113,7 +124,8 @@ class PriceModifierOperations {
     updatePriceModifier(req) {
         return __awaiter(this, void 0, void 0, function* () {
             const { roomTypeId, discountId } = req.params;
-            const updateData = req.body;
+            // The caller was checked against this room only, so the body must not name another.
+            const _a = req.body, { id, roomTypeId: _otherRoom, created_at } = _a, updateData = __rest(_a, ["id", "roomTypeId", "created_at"]);
             try {
                 const updatedData = Object.assign(Object.assign({}, updateData), { updated_at: new Date(), start_date: updateData.start_date ? new Date(updateData.start_date) : undefined, end_date: updateData.end_date ? new Date(updateData.end_date) : undefined });
                 const [updatedModifier] = yield database_1.database

@@ -196,7 +196,7 @@ class HotelPostRepo {
         .from(hotelPosts)
         .innerJoin(hotels, eq(hotelPosts.hotel_id, hotels.id))
         .orderBy(hotelPosts.created_at)
-        .where(eq(hotelPosts.hotel_id, hotels.id));
+        .where(eq(hotelPosts.hotel_id, req.params.hotelId));
 
       return {
         data: postData,

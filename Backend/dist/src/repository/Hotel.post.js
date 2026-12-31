@@ -182,7 +182,7 @@ class HotelPostRepo {
                     .from(schema_1.hotelPosts)
                     .innerJoin(schema_1.hotels, (0, drizzle_orm_1.eq)(schema_1.hotelPosts.hotel_id, schema_1.hotels.id))
                     .orderBy(schema_1.hotelPosts.created_at)
-                    .where((0, drizzle_orm_1.eq)(schema_1.hotelPosts.hotel_id, schema_1.hotels.id));
+                    .where((0, drizzle_orm_1.eq)(schema_1.hotelPosts.hotel_id, req.params.hotelId));
                 return {
                     data: postData,
                     status: helpers_1.HttpStatusCodes.OK,

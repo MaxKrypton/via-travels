@@ -42,6 +42,30 @@ class RoomOperations {
     }
   }
 
+  /** One call for the dashboard: sets the room's price whether or not it had one. */
+  async saveRoomTypePricing(req: Request): Promise<DataResponse> {
+    const roomTypeId = req.params.roomTypeId;
+    const roomFee = Number(req.body?.roomFee);
+    const tax = Number(req.body?.tax_percentage ?? 0);
+    const currency = String(req.body?.currency ?? 'RWF');
+    if (!(roomFee > 0)) return { data: null, message: 'Enter a price above zero', status: HttpStatusCodes.BAD_REQUEST };
+    if (!(tax >= 0 && tax <= 100)) return { data: null, message: 'Tax must be between 0 and 100 percent', status: HttpStatusCodes.BAD_REQUEST };
+    if (!['RWF', 'USD'].includes(currency)) return { data: null, message: 'Prices can be in RWF or USD', status: HttpStatusCodes.BAD_REQUEST };
+
+    const values = {
+      roomFee: roomFee.toFixed(2),
+      tax_percentage: tax.toFixed(2),
+      currency,
+      child_policy: req.body?.child_policy || null,
+      updated_at: new Date(),
+    };
+    const updated = await database.update(roomPricing).set(values).where(eq(roomPricing.roomTypeId, roomTypeId)).returning();
+    const [pricing] = updated.length
+      ? updated
+      : await database.insert(roomPricing).values({ roomTypeId, serviceFee: '0', ...values }).returning();
+    return { data: pricing, message: 'Price saved', status: HttpStatusCodes.OK };
+  }
+
   async getRoomTypePricingByroomTypeId(req: Request): Promise<DataResponse> {
     const roomTypeId = req.params.roomTypeId;
 
@@ -75,7 +99,8 @@ class RoomOperations {
 
   async updateRoomTypePricing(req: Request): Promise<DataResponse> {
     const { roomTypeId, pricingId } = req.params;
-    const updateData = req.body;
+    // The caller was checked against this room only, so the body must not move the price to another.
+    const { id, roomTypeId: _otherRoom, created_at, ...updateData } = req.body;
 
     try {
       const updatedData: Partial<NewRoomPricing> = {

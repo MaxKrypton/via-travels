@@ -117,7 +117,8 @@ class HotelMediaRepo {
     try {
       const hotel_id = req.params.hotelId;
       const mediaData = await database
-        .select()
+        // This list is public: never select the whole hotel, which holds its password and bank account.
+        .select({ hotel_media: hotelMedia, hotels: { id: hotels.id, name: hotels.name } })
         .from(hotelMedia)
         .where(eq(hotelMedia.hotel_id, hotel_id))
         .innerJoin(hotels, eq(hotelMedia.hotel_id, hotels.id));

@@ -103,7 +103,8 @@ class HotelMediaRepo {
             try {
                 const hotel_id = req.params.hotelId;
                 const mediaData = yield database_1.database
-                    .select()
+                    // This list is public: never select the whole hotel, which holds its password and bank account.
+                    .select({ hotel_media: schema_1.hotelMedia, hotels: { id: schema_1.hotels.id, name: schema_1.hotels.name } })
                     .from(schema_1.hotelMedia)
                     .where((0, drizzle_orm_1.eq)(schema_1.hotelMedia.hotel_id, hotel_id))
                     .innerJoin(schema_1.hotels, (0, drizzle_orm_1.eq)(schema_1.hotelMedia.hotel_id, schema_1.hotels.id));

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { FlatList, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { FlatList, Image, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
 import apiService from "../services/api";
@@ -64,7 +64,11 @@ const KigaliPlaces = ({ refreshKey }) => {
               activeOpacity={0.85}
               onPress={() => navigation.navigate("Attractions", { search: item.name })}
             >
-              <Ionicons name={row.icon} size={24} color="#1995AD" />
+              {item.photos?.[0] ? (
+                <Image source={{ uri: item.photos[0] }} style={styles.photo} />
+              ) : (
+                <Ionicons name={row.icon} size={24} color="#1995AD" />
+              )}
               <Text style={styles.name} numberOfLines={2}>
                 {item.name}
               </Text>
@@ -102,6 +106,7 @@ const styles = StyleSheet.create({
     borderColor: "#E5EEF0",
     backgroundColor: "white",
   },
+  photo: { width: "100%", height: 90, borderRadius: 8, backgroundColor: "#E1E6EA" },
   name: { fontSize: 16, fontWeight: "700", color: "#1A1A1A" },
   location: { fontSize: 13, lineHeight: 18, color: "#66777B" },
 });

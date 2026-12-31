@@ -24,6 +24,7 @@ import { PaymentRoutes } from './src/routes/payment.routes';
 import { bookingRoutes } from './src/routes/bookings';
 import hotelAuthRoutes from './src/routes/hotelAuth';
 import { TourismRoutes } from './src/routes/Tourism';
+import { PartnerRoutes, TeamRoutes } from './src/routes/partner';
 import { globalRateLimit } from './src/middleware/rateLimit';
 import { startBookingMaintenance } from './src/jobs/bookingMaintenance';
 
@@ -119,6 +120,10 @@ app.use('/api/v1/payment', PaymentRoutes);
 // User bookings routes
 app.use('/api/v1/my-bookings', bookingRoutes);
 app.use('/api/v1/tourism', TourismRoutes);
+
+// Dashboard
+app.use('/api/v1/partner', PartnerRoutes);
+app.use('/api/v1/team', TeamRoutes);
 
 // Unknown route — JSON, so mobile clients get a parseable body.
 app.use((req: Request, res: Response) => {

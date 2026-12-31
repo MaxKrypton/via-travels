@@ -76,6 +76,10 @@ const migrate = (run, runFile) => __awaiter(void 0, void 0, void 0, function* ()
         yield runFile(fs_1.default.readFileSync(path_1.default.join(folder, '0001-booking-integrity.up.sql'), 'utf8'));
         applied.push('booking integrity');
     }
+    if (missing.includes('place_details.entry_id') || missing.includes('place_stats.entry_id')) {
+        yield runFile(fs_1.default.readFileSync(path_1.default.join(folder, '0002-places.up.sql'), 'utf8'));
+        applied.push('cafe and activity details');
+    }
     missing = yield missingColumns(run);
     return { applied, missing };
 });

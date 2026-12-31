@@ -336,6 +336,10 @@ class ApiService {
       return this.client.get(`/tourism/entries${params}`);
     },
 
+    // Tells a place how often people look at it. Never matters to the person, so it fails quietly.
+    countSeen: (entryId, kind) =>
+      this.client.post(`/tourism/entries/${entryId}/seen`, { kind }).catch(() => {}),
+
     generateItinerary: (preferences) =>
       this.client.post('/tourism/itinerary/generate', preferences, {
         timeout: ITINERARY_TIMEOUT_MS,

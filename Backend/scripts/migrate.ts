@@ -36,6 +36,11 @@ export const migrate = async (run: Run, runFile: (sql: string) => Promise<unknow
     applied.push('booking integrity');
   }
 
+  if (missing.includes('place_details.entry_id') || missing.includes('place_stats.entry_id')) {
+    await runFile(fs.readFileSync(path.join(folder, '0002-places.up.sql'), 'utf8'));
+    applied.push('cafe and activity details');
+  }
+
   missing = await missingColumns(run);
   return { applied, missing };
 };

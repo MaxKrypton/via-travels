@@ -4,6 +4,7 @@ import { hotelMedia, hotels, itineraries, tourismEntries, userTable, videos } fr
 import { eq, ilike, or, and, desc } from 'drizzle-orm';
 import { fxService } from '../services/fx';
 import { hotelRepository } from './Hotels.basic-data';
+import { placeRepository } from './Places';
 import { HttpStatusCodes } from '../utils/helpers';
 import { DataResponse } from '../utils/types';
 import Anthropic from '@anthropic-ai/sdk';
@@ -612,8 +613,8 @@ class TourismRepository {
         ) as any;
       }
 
-      const entries = await query;
-      return { data: entries, status: HttpStatusCodes.OK, message: 'Entries fetched successfully' };
+      const [entries, details] = await Promise.all([query, placeRepository.getPublicDetails()]);
+      return { data: entries.map((entry) => ({ ...entry, ...details.get(entry.id) })), status: HttpStatusCodes.OK, message: 'Entries fetched successfully' };
     } catch (error) {
       return { data: null, status: HttpStatusCodes.INTERNAL_SERVER_ERROR, message: `Error: ${error}` };
     }

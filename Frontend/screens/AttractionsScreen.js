@@ -10,6 +10,7 @@ import {
   SafeAreaView,
   StatusBar,
   RefreshControl,
+  Linking,
   Modal,
   ScrollView,
 } from 'react-native';
@@ -17,7 +18,8 @@ import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import apiService from '../services/api';
 import { useCurrency } from '../context/CurrencyContext';
 import { getContactAction, openContact } from '../utils/contact';
-import { getBlurb } from '../utils/dayOut';
+import { getBlurb, getDirectionsUrl } from '../utils/dayOut';
+import PlaceDetails from '../components/PlaceDetails';
 
 const CATEGORIES = [
   { key: '', label: 'All', icon: 'globe-outline' },
@@ -122,8 +124,23 @@ export default function AttractionsScreen({ route }) {
     return ['attraction', 'activity'].includes(entry.category) ? 'No listed fee' : 'Ask for price';
   };
 
+  const openEntry = (entry) => {
+    apiService.tourism.countSeen(entry.id, 'view');
+    setSelectedEntry(entry);
+  };
+
+  const openDirections = (entry) => {
+    apiService.tourism.countSeen(entry.id, 'directions');
+    Linking.openURL(getDirectionsUrl(entry)).catch(() => {});
+  };
+
+  const contactEntry = (entry) => {
+    apiService.tourism.countSeen(entry.id, 'contact');
+    openContact(getContactAction(entry.bookingContact));
+  };
+
   const renderEntry = ({ item }) => (
-    <TouchableOpacity style={styles.card} onPress={() => setSelectedEntry(item)} activeOpacity={0.85}>
+    <TouchableOpacity style={styles.card} onPress={() => openEntry(item)} activeOpacity={0.85}>
       <View style={styles.cardHeader}>
         <View style={[styles.categoryBadge, { backgroundColor: CATEGORY_COLORS[item.category] || CATEGORY_COLORS[''] }]}>
           <Text style={[styles.categoryBadgeText, { color: CATEGORY_TEXT_COLORS[item.category] || '#666' }]}>
@@ -246,15 +263,20 @@ export default function AttractionsScreen({ route }) {
                   <Ionicons name="location-outline" size={14} color="#888" />
                   <Text style={styles.locationText}>{selectedEntry.location}</Text>
                 </View>
-                <Text style={styles.modalDesc}>{selectedEntry.description}</Text>
+                <Text style={styles.modalDesc}>{getBlurb(selectedEntry)}</Text>
+                <PlaceDetails place={selectedEntry} />
 
                 <View style={styles.modalInfoRow}>
                   <InfoItem icon="pricetag-outline" label={isFood(selectedEntry) ? 'Type' : `Price (${selectedCurrency})`} value={getEntryPriceValue(selectedEntry)} />
                 </View>
+                <TouchableOpacity style={styles.contactRow} onPress={() => openDirections(selectedEntry)}>
+                  <Ionicons name="navigate-outline" size={16} color="#1995AD" />
+                  <Text style={styles.contactText}>Directions</Text>
+                </TouchableOpacity>
                 {!!getContactAction(selectedEntry.bookingContact) && (
                   <TouchableOpacity
                     style={styles.contactRow}
-                    onPress={() => openContact(getContactAction(selectedEntry.bookingContact))}
+                    onPress={() => contactEntry(selectedEntry)}
                   >
                     <Ionicons name="open-outline" size={16} color="#1995AD" />
                     <Text style={styles.contactText}>

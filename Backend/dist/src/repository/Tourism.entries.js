@@ -18,6 +18,7 @@ const schema_1 = require("../utils/config/schema");
 const drizzle_orm_1 = require("drizzle-orm");
 const fx_1 = require("../services/fx");
 const Hotels_basic_data_1 = require("./Hotels.basic-data");
+const Places_1 = require("./Places");
 const helpers_1 = require("../utils/helpers");
 const sdk_1 = __importDefault(require("@anthropic-ai/sdk"));
 const anthropic = new sdk_1.default({ apiKey: process.env.ANTHROPIC_API_KEY });
@@ -518,8 +519,8 @@ class TourismRepository {
                 else if (search) {
                     query = query.where((0, drizzle_orm_1.or)((0, drizzle_orm_1.ilike)(schema_1.tourismEntries.name, `%${search}%`), (0, drizzle_orm_1.ilike)(schema_1.tourismEntries.location, `%${search}%`)));
                 }
-                const entries = yield query;
-                return { data: entries, status: helpers_1.HttpStatusCodes.OK, message: 'Entries fetched successfully' };
+                const [entries, details] = yield Promise.all([query, Places_1.placeRepository.getPublicDetails()]);
+                return { data: entries.map((entry) => (Object.assign(Object.assign({}, entry), details.get(entry.id)))), status: helpers_1.HttpStatusCodes.OK, message: 'Entries fetched successfully' };
             }
             catch (error) {
                 return { data: null, status: helpers_1.HttpStatusCodes.INTERNAL_SERVER_ERROR, message: `Error: ${error}` };

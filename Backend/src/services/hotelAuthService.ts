@@ -9,6 +9,7 @@ import { hotels } from '../utils/config/schema';
 import { eq, and } from 'drizzle-orm';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
+import { passwordMark } from './partnerAccess';
 
 export class HotelAuthenticationService {
 
@@ -73,6 +74,7 @@ export class HotelAuthenticationService {
           hotel_name: hotelData.name,
           hotel_email: hotelData.business_email,
           type: 'hotel',
+          mark: passwordMark(hotelData.access_password),
         },
         SECRETS.ACCESS_TOKEN_SECRET,
         { expiresIn: '7d' }

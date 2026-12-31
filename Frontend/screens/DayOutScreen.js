@@ -24,6 +24,7 @@ import {
   getCostNote,
   getDayNote,
   getDirectionsUrl,
+  getHours,
   getShareText,
   getSlots,
   pickPlace,
@@ -104,6 +105,7 @@ const DayOutScreen = ({ route }) => {
   };
 
   const markVisited = (slot) => {
+    apiService.tourism.countSeen(stops[slot.key].id, "visited");
     const ids = [...new Set([...visited, stops[slot.key].id])];
     saveVisited(ids);
     swap(slot, ids);
@@ -115,8 +117,20 @@ const DayOutScreen = ({ route }) => {
       { text: "Forget", style: "destructive", onPress: () => saveVisited([]) },
     ]);
 
-  const share = () =>
-    Share.share({ message: getShareText(`Kigali, ${getDateLabel(date, "long")}`, slots, stops) }).catch(() => {});
+  const share = () => {
+    chosen.forEach((place) => apiService.tourism.countSeen(place.id, "plan"));
+    return Share.share({ message: getShareText(`Kigali, ${getDateLabel(date, "long")}`, slots, stops) }).catch(() => {});
+  };
+
+  const openDirections = (place) => {
+    apiService.tourism.countSeen(place.id, "directions");
+    Linking.openURL(getDirectionsUrl(place)).catch(() => {});
+  };
+
+  const contactPlace = (place, contact) => {
+    apiService.tourism.countSeen(place.id, "contact");
+    openContact(contact);
+  };
 
   const dayNote = getDayNote(date);
 
@@ -182,10 +196,13 @@ const DayOutScreen = ({ route }) => {
               </View>
               <Text style={styles.name}>{place.name}</Text>
               <Text style={styles.location}>{place.location}</Text>
+              {!!getHours(place, date) && (
+                <Text style={styles.hours}>Open {getHours(place, date).replace("-", " to ")}</Text>
+              )}
               <Text style={styles.blurb}>{getBlurb(place)}</Text>
               <View style={styles.actions}>
-                <Action label="Directions" onPress={() => Linking.openURL(getDirectionsUrl(place)).catch(() => {})} />
-                {!!contact && <Action label={contact.label} onPress={() => openContact(contact)} />}
+                <Action label="Directions" onPress={() => openDirections(place)} />
+                {!!contact && <Action label={contact.label} onPress={() => contactPlace(place, contact)} />}
                 {visited.includes(place.id) ? (
                   <Text style={styles.beenText}>You've been here</Text>
                 ) : (
@@ -295,6 +312,7 @@ const styles = StyleSheet.create({
   swapText: { fontSize: 14, fontWeight: "700", color: "#176E80" },
   name: { fontSize: 19, fontWeight: "800", color: "#102A30", marginTop: 8 },
   location: { fontSize: 14, color: "#66777B", marginTop: 2 },
+  hours: { fontSize: 14, fontWeight: "600", color: "#2E7D32", marginTop: 4 },
   blurb: { fontSize: 15, lineHeight: 21, color: "#3E4F54", marginTop: 8 },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: 20, marginTop: 14 },
   actionText: { fontSize: 14, fontWeight: "700", color: "#137F91" },
